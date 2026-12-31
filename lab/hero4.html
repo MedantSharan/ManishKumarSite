@@ -104,14 +104,19 @@
 
   /* page: transparent; the field runs under everything */
   .hero{height:100vh;height:100svh;min-height:560px}
-  .about{position:relative;z-index:5;padding:calc(var(--aboutGap,36) * 1svh) 0 60svh}
-  .al{display:block;width:var(--colW,180px);margin:0 0 0 var(--colL0,105px);text-align:left;will-change:transform}
-  .al .c{opacity:.16}
+  /* Fold 2: the About block is a fixed layer in the column beside the card; the section is only scroll length */
+  .about{position:relative;height:200svh}
+  #aboutLay{z-index:5;will-change:transform}
+  .ablock{position:absolute;left:0;top:0;visibility:hidden}   /* shown by JS once the letters are split, masked and placed */
+  .al{display:block;margin:0;text-align:left}
+  .al .c{display:inline-block;opacity:.16;will-change:transform,opacity}
+  .al .am{display:inline-block;overflow:hidden;vertical-align:top;padding:.45em .2em;margin:-.45em -.2em}   /* roomy letter masks so the halo is not clipped */
   .ah{font:400 clamp(30px,9vw,80px)/1 'Anton';color:var(--navy)}
   .ah.teal{color:var(--teal)}
   .ab{font:700 17px/1.38 'Satoshi';letter-spacing:-.005em;color:var(--navy);
     text-shadow:0 0 1px var(--bg),0 0 3px var(--bg),0 0 6px var(--bg),0 0 12px var(--bg),0 0 18px rgba(241,240,235,.8)}   /* paper halo clears the dots behind the letters */
-  .ab.first{margin-top:20px}
+  .ab{margin-top:6px}
+  .ab.first{margin-top:18px}
   .next{position:relative;z-index:5;min-height:70svh;display:grid;place-content:center;text-align:center;padding:40px 24px}
   .next small{font:600 11px 'Satoshi';letter-spacing:.14em;text-transform:uppercase;color:var(--teal)}
   .next p{opacity:.6}
@@ -138,6 +143,15 @@
 
   <div class="stage" id="cardStage"><div class="cardbg" id="cardbg"><div class="skin" id="skin"><div class="skinIn" id="skinIn"><div class="holo" id="holo"></div><div class="mq" id="mq"><div class="lane"><div class="row"><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span></div></div><div class="lane"><div class="row"><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span></div></div><div class="lane"><div class="row"><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span></div></div><div class="lane"><div class="row"><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span></div></div></div></div></div><div class="gloss" id="gloss"></div><div class="grainL" id="grainL"></div></div></div><div class="stage" id="port"><div class="clip" id="clip"><div class="fig" id="fig"><img id="doctor" alt="Dr. Manish Kumar" decoding="async"><canvas id="card"></canvas></div></div></div>
   <div class="stage" id="nameLay"><div class="plate" id="plate"><i class="pfoil" id="pfoil"></i><i class="pgloss" id="pgloss"></i><i class="pgrain" id="pgrain"></i></div><div class="name" id="name"></div><div class="sub" id="sub"><span class="m"><span>MBBS · MD (Psy) · DPM</span></span></div></div>
+  <div class="stage" id="aboutLay"><div class="ablock" id="ablock">
+    <p class="al ah">Calm,</p>
+    <p class="al ah">private care</p>
+    <p class="al ah teal">for the mind.</p>
+    <p class="al ab first">25+ years in Patna.</p>
+    <p class="al ab">MD Psychiatry, CIP Ranchi.</p>
+    <p class="al ab">Senior Consultant, Paras HMRI.</p>
+    <p class="al ab">Psychologist, lab and pharmacy, under one roof.</p>
+  </div></div>
   <div class="cue" id="cue"></div>
   <div class="hud" id="hud"></div>
   <svg class="fsvg" aria-hidden="true"><filter id="bump"><feTurbulence result="noise" numOctaves="3" baseFrequency="0.7" type="fractalNoise"/>
@@ -150,15 +164,7 @@
 
   <main>
     <section class="hero" id="hero"></section>
-    <section class="about" id="about">
-      <p class="al ah">Calm,</p>
-      <p class="al ah">private care</p>
-      <p class="al ah teal">for the mind.</p>
-      <p class="al ab first">25+ years of psychiatry in Patna.</p>
-      <p class="al ab">Mood, sleep, addiction, memory and more.</p>
-      <p class="al ab">Private and unhurried.</p>
-      <p class="al ab">Visit Kankarbagh or consult online.</p>
-    </section>
+    <section class="about" id="about" aria-hidden="true"></section>
     <section class="next"><div><small>next fold</small><p>To decide once this fold feels right.</p></div></section>
   </main>
 

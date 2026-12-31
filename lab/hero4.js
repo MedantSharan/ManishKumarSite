@@ -37,6 +37,13 @@ const S = {
   lavaDense: { v: 1, min: 0, max: 1, g: 'lava zone', h: 'extra dots in the zone (0 = off)' },
   lavaAlpha: { v: .6, min: .1, max: 1, g: 'lava zone' },
   glow:      { v: .55, min: 0, max: 1, g: 'lava zone', h: 'soft pale glow under the zone' },
+  aboutAt:   { v: .72, min: 0, max: 2, step: .01, g: 'about fold', h: 'screens of scroll: the first About line rises' },
+  aboutGap:  { v: .05, min: 0, max: .3, step: .005, g: 'about fold', h: 'screens of scroll between lines' },
+  aboutExit: { v: 1.35, min: .5, max: 3, step: .01, g: 'about fold', h: 'screens of scroll: the text leaves (entry reversed)' },
+  aboutIn:   { v: .16, min: .02, max: 1, step: .01, g: 'about fold', h: 'screens of scroll one line takes to rise and fill' },
+  aboutOut:  { v: .12, min: .02, max: 1, step: .01, g: 'about fold', h: 'screens of scroll one line takes to leave' },
+  aboutHold: { v: .15, min: 0, max: 1, step: .01, g: 'about fold', h: 'screens the last line stays before the text leaves (at least)' },
+  aboutPar:  { v: .08, min: 0, max: .5, g: 'about fold', h: 'parallax drift of the block' },
   weightFrom:{ v: .4, min: 0, max: 1.5, step: .01, g: 'about fold', h: 'screens of scroll: the card starts weighing on the field' },
   weightTo:  { v: .58, min: 0, max: 1.5, step: .01, g: 'about fold' },
   weightAmp: { v: .7, min: 0, max: 2, g: 'about fold', h: 'height of the wide rings around the card' },
@@ -125,16 +132,22 @@ $('menuDots').innerHTML = [0, 1, 2].flatMap(r => [0, 1, 2].map(c => `<circle cx=
 const menuDots = [...$('menuDots').children]; gsap.set(menuDots, { scale: 0 });
 nameEl.style.transformOrigin = '50% 0'; subEl.style.transformOrigin = '50% 0';
 
-// About lines: words kept whole, every letter its own span for the fill
-const LINES = [...document.querySelectorAll('.al')].map(el => {
-  el.innerHTML = el.textContent.trim().split(' ').map(w => `<span class="w">${[...w].map(c => `<span class="c">${c}</span>`).join('')}</span>`).join(' ');
-  const ch = [...el.querySelectorAll('.c')];
-  return { el, ch, op: new Float32Array(ch.length).fill(.16), docY: 0, h: 0 };
+// About lines (Fold 2): words kept whole, every letter in its own roomy mask. Each line has one paused timeline:
+// letters rise from their masks (the title's rise), then fill grey → navy letter by letter. Exit = the same timeline reversed.
+const LINES = [...document.querySelectorAll('.al')].map((el, i) => {
+  el.innerHTML = el.textContent.trim().split(' ').map(w => `<span class="w">${[...w].map(c => `<span class="am"><span class="c">${esc(c)}</span></span>`).join('')}</span>`).join(' ');
+  const ch = [...el.querySelectorAll('.c')], head = el.classList.contains('ah');
+  gsap.set(ch, { yPercent: 230, opacity: .16 });   // fully below the roomy mask (115% left the tops showing)
+  const tl = gsap.timeline({ paused: true })
+    .to(ch, { yPercent: 0, duration: P.textDur, ease: 'power3.out', stagger: head ? P.charStag : P.charStag * .5 }, 0)
+    .to(ch, { opacity: 1, duration: 1.4, ease: 'power2.inOut', stagger: head ? .05 : .02 }, .35);
+  return { el, ch, tl, i, pr: -1 };
 });
 
 // ---------- layout ----------
 const fig = $('fig'), img = $('doctor'), card = $('card'), port = $('port'), clipEl = $('clip'), cardbg = $('cardbg');
 const LANES = [...document.querySelectorAll('#mq .lane')];
+const aboutLay = $('aboutLay'), ablock = $('ablock');
 const nGrainM = $('ngrainM'); let nGrainK = -1;
 const pfoil = $('pfoil'), pgloss = $('pgloss'), cardStage = $('cardStage'), hud = $('hud'), gloss = $('gloss'), grainL = $('grainL'), skin = $('skin'), skinIn = $('skinIn'), holo = $('holo');
 const nameLay = $('nameLay'), plate = $('plate'), about = $('about'), cue = $('cue');
@@ -169,17 +182,18 @@ function layout() {
   Object.assign(plate.style, { left: PL.l + 'px', top: PL.t + 'px', width: pw + 'px', height: ph + 'px' });
   NM = { top: nameTopPx, ns, ss, dx: PL.cx - W / 2, ny: PL.t + 13 - nameTopPx, sy: PL.t + 13 + nf * ns * 1.04 + 5 - (nameTopPx + nf * 1.12) };
   // the column beside the card
-  COL = { l: FR.l + FR.w + 20, band: PL.t + PL.h + 6 }; COL.w = W - COL.l - 14; COL.dx = (W - COL.w) / 2 - COL.l;
-  for (const L of LINES) { L.el.style.width = COL.w + 'px'; L.el.style.marginLeft = COL.l + 'px'; }
+  COL = { l: FR.l + FR.w + 20, t: FR.t }; COL.w = W - COL.l - 14;
+  Object.assign(ablock.style, { left: COL.l + 'px', top: COL.t + 'px', width: COL.w + 'px', visibility: 'visible' });
   const heads = LINES.filter(L => L.el.classList.contains('ah'));
   if (heads.length) {
     heads.forEach(L => L.el.style.fontSize = '100px');
     const widest = Math.max(...heads.map(L => { const ws = [...L.el.querySelectorAll('.w')]; return ws.reduce((a, w) => a + w.offsetWidth, 0) + (ws.length - 1) * 25; }));
     const hf = Math.min(80, 100 * COL.w / widest * .98); heads.forEach(L => L.el.style.fontSize = hf + 'px');
   }
+  about.style.height = ((P.aboutExit + .4) * H) + 'px';          // scroll length for the fold; the card lets go .4 screens after the text leaves
   aboutTop = about.offsetTop;
-  for (const L of LINES) { L.docY = aboutTop + L.el.offsetTop; L.h = L.el.offsetHeight; }
   unstickAt = aboutTop + about.offsetHeight - H;
+  COL.cx = COL.l + COL.w / 2; COL.cy = COL.t + ablock.offsetHeight / 2;
   field.width = W * dpr; field.height = H * dpr;
   sizeCard(); sampleLogo();
 }
@@ -512,18 +526,21 @@ gsap.ticker.add(() => {
   // the photo's dots sit on the field's grid (only matters while it pixelates in, at the top)
   if (REV.lvl < STEPS) { const R = fig.getBoundingClientRect(), st = P.grid, fsy = s * P.fieldPar; gridOff = [(W % st) / 2 - R.left, -(fsy % st) - R.top]; }
 
-  // About lines: centred → slide into the column as they reach the card's band; letters fill as they pass the middle
+  // Fold 2: lines arrive one by one on scroll (aboutAt + i·aboutGap screens), leave reversed at aboutExit (last line first)
+  const scr = s / H, exitAt = Math.max(P.aboutExit, P.aboutAt + (LINES.length - 1) * P.aboutGap + P.aboutIn + P.aboutHold);   // every line stays at least aboutHold screens
+  // scrubbed by scroll (no autoplay): each line's timeline progress is its own window of scroll screens.
+  // In: aboutAt + i·aboutGap → + aboutIn. Out (entry reversed, last line first): exitAt + (n-1-i)·aboutGap/2 → + aboutOut.
+  const nL = LINES.length;
   for (const L of LINES) {
-    const top = L.docY - s;
-    if (top > H + 40 || top + L.h < -40) continue;
-    const a = (1 - smooth(COL.band - u, COL.band - u + H * .2, top)) * k;
-    L.el.style.transform = `translate3d(${f2(COL.dx * (1 - io3(a)))}px,0,0)`;
-    const f = clamp((H * .8 - top) / (H * .3)), n = L.ch.length, sw = 6;
-    for (let i = 0; i < n; i++) {
-      const o = .16 + .84 * clamp((f * (n + sw) - i) / sw);
-      if (Math.abs(o - L.op[i]) > .005) { L.op[i] = o; L.ch[i].style.opacity = o.toFixed(3); }
-    }
+    const pin = clamp((scr - P.aboutAt - L.i * P.aboutGap) / P.aboutIn);
+    const pout = 1 - clamp((scr - exitAt - (nL - 1 - L.i) * P.aboutGap * .5) / P.aboutOut);
+    const pr = Math.min(pin, pout);
+    if (Math.abs(pr - L.pr) > .0005) { L.pr = pr; L.tl.progress(pr); }
   }
+  // the block turns inward as the card's mirror (its left edge back), with the camera, and drifts up a touch (parallax)
+  const drift = Math.max(0, scr - P.aboutAt) * H * P.aboutPar;
+  aboutLay.style.transformOrigin = `${f2(COL.cx)}px ${f2(COL.cy)}px`;
+  aboutLay.style.transform = `perspective(1100px) translate3d(${f2(cam.x * P.parX * .45)}px,${f2(cam.y * P.parY * .45 - u - drift)}px,${f2(-P.depth * .5 * k)}px) rotateY(${(-k * P.cardRot + cam.x * P.parRot).toFixed(3)}deg) rotateX(${(k * 2.5 - cam.y * P.parRot * .6).toFixed(3)}deg)`;
 
   drawField(now, s, Z, fold);
   if (REV.appear > 0) drawCard(t);
