@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab · dither logo</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font:12px ui-monospace,Menlo,Consolas,monospace;color:#1d2a2a;background:var(--bg,#f6f5f0);display:grid;grid-template-rows:1fr auto;height:100dvh}
+  @media (min-width:900px){body{grid-template-rows:none;grid-template-columns:1fr 320px}}
+  .stage{display:grid;place-items:center;overflow:hidden;min-height:0}
+  svg{width:min(78vw,62dvh);height:auto;overflow:visible}
+  @media (min-width:900px){svg{width:min(52vw,82dvh)}}
+  .panel{background:#fffffff0;border-top:1px solid #0001;padding:10px 14px 16px;overflow:auto;max-height:46dvh}
+  @media (min-width:900px){.panel{max-height:none;border-top:0;border-left:1px solid #0001}}
+  .panel h1{font:600 13px system-ui,sans-serif;margin:4px 0 10px}
+  .grp{margin:12px 0 4px;color:#7a8580;text-transform:uppercase;letter-spacing:.08em;font-size:10px}
+  label{display:grid;grid-template-columns:96px 1fr 44px;gap:8px;align-items:center;margin:5px 0}
+  label input[type=range]{width:100%;accent-color:#1f7a80}
+  label output{text-align:right;color:#5d6a66}
+  select,input[type=color]{width:100%;font:inherit;border:1px solid #0002;border-radius:4px;background:#fff;height:26px}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  button{font:inherit;border:1px solid #0003;background:#fff;border-radius:5px;padding:7px 10px;cursor:pointer}
+  button:hover{border-color:#1f7a80}
+  .toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);background:#0a4f59;color:#fff;padding:6px 12px;border-radius:5px;opacity:0;transition:.2s;pointer-events:none}
+  .toast.on{opacity:1}
+</style>
+</head>
+<body>
+  <div class="stage"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <div class="panel" id="panel"><h1>Dither logo · lab</h1><div id="ctrls"></div>
+    <div class="row"><button id="assemble">▶ assemble</button><button id="scatter">scatter</button><button id="export">export SVG</button><button id="copy">copy settings</button><button id="reset">reset</button></div>
+  </div>
+  <div class="toast" id="toast"></div>
+<script type="module">
+  // Logo dots come from lab/logo-dots.json (node lab/tools/logo-dots.mjs). Every look-and-feel number is a slider.
+  const D = await (await fetch('logo-dots.json')).json();
+  const S = {
+    shape:    { v: 'circle', opts: ['circle', 'square', 'diamond', 'plus', 'ring'], g: 'dots' },
+    spacing:  { v: 10, min: 4, max: 24, step: .5, g: 'dots', h: 'grid step (svg units)' },
+    sizeMax:  { v: 1, min: .2, max: 1.6, step: .01, g: 'dots', h: '× cell at full size' },
+    sizeMin:  { v: 0, min: 0, max: .6, step: .01, g: 'dots', h: 'floor added to every dot' },
+    gamma:    { v: 1, min: .3, max: 3, step: .01, g: 'dots', h: '<1 fattens small dots, >1 thins them' },
+    cutoff:   { v: .06, min: 0, max: .6, step: .01, g: 'dots', h: 'drop dots smaller than this' },
+    jitter:   { v: 0, min: 0, max: .5, step: .01, g: 'dots', h: 'random offset, × cell' },
+    colour:   { v: 'palette', opts: ['original', 'palette', 'mono'], g: 'colour' },
+    dir:      { v: 'tone', opts: ['tone', 'vertical', 'radial', 'diagonal'], g: 'colour', h: 'what drives the gradient' },
+    light:    { v: D.palette.light, type: 'color', g: 'colour' },
+    mid:      { v: D.palette.mid, type: 'color', g: 'colour' },
+    dark:     { v: D.palette.dark, type: 'color', g: 'colour' },
+    bg:       { v: '#f6f5f0', type: 'color', g: 'colour' },
+    breathe:  { v: .12, min: 0, max: .6, step: .01, g: 'alive', h: 'idle size breathing (movement philosophy)' },
+    speed:    { v: .6, min: 0, max: 3, step: .01, g: 'alive' },
+    drift:    { v: .06, min: 0, max: .6, step: .01, g: 'alive', h: 'idle wander, × cell' },
+    scatter:  { v: 0, min: 0, max: 1, step: .001, g: 'particles', h: '0 = logo, 1 = fully scattered' },
+    spread:   { v: 1.4, min: .2, max: 4, step: .01, g: 'particles', h: 'how far particles fly (× logo size)' },
+    swirl:    { v: .8, min: -3, max: 3, step: .01, g: 'particles', h: 'spin while scattered' },
+    assembleS:{ v: 1.6, min: .3, max: 5, step: .05, g: 'particles', h: 'seconds to assemble' },
+    stagger:  { v: .5, min: 0, max: 1, step: .01, g: 'particles', h: 'share of the time used for random per-dot delays' },
+  };
+  const DEF = Object.fromEntries(Object.entries(S).map(([k, d]) => [k, d.v]));
+  try { const q = new URLSearchParams(location.search).get('p'); if (q) for (const [k, v] of Object.entries(JSON.parse(q))) if (S[k]) S[k].v = v; } catch {}
+  const P = new Proxy({}, { get: (_, k) => S[k].v });
+
+  // ---- panel ----
+  const ctrls = document.getElementById('ctrls'); let lastG = '';
+  for (const [k, d] of Object.entries(S)) {
+    if (d.g !== lastG) { ctrls.insertAdjacentHTML('beforeend', `<div class="grp">${d.g}</div>`); lastG = d.g; }
+    const l = document.createElement('label'); l.title = d.h || '';
+    l.innerHTML = `<span>${k}</span>`;
+    let inp;
+    if (d.opts) { inp = document.createElement('select'); d.opts.forEach(o => inp.add(new Option(o, o))); }
+    else if (d.type === 'color') { inp = document.createElement('input'); inp.type = 'color'; }
+    else { inp = document.createElement('input'); inp.type = 'range'; Object.assign(inp, { min: d.min, max: d.max, step: d.step }); }
+    inp.value = d.v; const out = document.createElement('output'); out.textContent = d.opts || d.type ? '' : d.v;
+    inp.oninput = () => { d.v = d.opts || d.type ? inp.value : +inp.value; out.textContent = d.opts || d.type ? '' : d.v; if (k === 'shape' || k === 'spacing') build(); };
+    d.el = inp; l.append(inp, out); ctrls.append(l);
+  }
+  const sync = () => { for (const d of Object.values(S)) { d.el.value = d.v; d.el.nextSibling.textContent = d.opts || d.type ? '' : d.v; } build(); };
+
+  // ---- dots ----
+  const svg = document.getElementById('svg'), NS = 'http://www.w3.org/2000/svg';
+  const rnd = (i, s) => { const x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); };
+  const dots = D.dots.map(([c, r, size, tone, rgb], i) => ({ c, r, size, tone, rgb, i,
+    ph: rnd(i, 1) * 6.283, sp: .6 + rnd(i, 2) * .9, ang: rnd(i, 3) * 6.283, dist: .4 + rnd(i, 4) * .6, del: rnd(i, 5), jx: rnd(i, 6) - .5, jy: rnd(i, 7) - .5 }));
+  let els = [];
+  function build() {
+    const s = P.spacing; svg.setAttribute('viewBox', `${-s} ${-s} ${(D.cols + 1) * s} ${(D.rows + 1) * s}`);
+    svg.replaceChildren(); els = dots.map(() => {
+      const e = document.createElementNS(NS, P.shape === 'circle' || P.shape === 'ring' ? 'circle' : P.shape === 'plus' ? 'path' : 'rect');
+      svg.append(e); return e;
+    });
+  }
+  build();
+  const hx = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const lerp3 = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  function colourOf(d) {
+    if (P.colour === 'original') return d.rgb;
+    if (P.colour === 'mono') return P.dark;
+    let t = d.tone;
+    if (P.dir === 'vertical') t = d.r / (D.rows - 1);
+    else if (P.dir === 'radial') t = Math.min(1, Math.hypot(d.c / (D.cols - 1) - .5, d.r / (D.rows - 1) - .5) * 1.6);
+    else if (P.dir === 'diagonal') t = (d.c / (D.cols - 1) + d.r / (D.rows - 1)) / 2;
+    const L = hx(P.light), M = hx(P.mid), K = hx(P.dark);
+    const c = t < .5 ? lerp3(L, M, t * 2) : lerp3(M, K, (t - .5) * 2);
+    return `rgb(${c})`;
+  }
+
+  // ---- assemble animation (scatter 1 → 0 with per-dot stagger) ----
+  let anim = null;
+  const easeOut = t => 1 - Math.pow(1 - t, 3);
+  function play(from, to) { anim = { t0: performance.now(), from, to }; }
+  document.getElementById('assemble').onclick = () => play(1, 0);
+  document.getElementById('scatter').onclick = () => play(0, 1);
+
+  let T = 0, last = performance.now();
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function frame(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now; if (!reduced) T += dt * P.speed;
+    document.body.style.setProperty('--bg', P.bg);
+    const s = P.spacing, cx = D.cols * s / 2, cy = D.rows * s / 2, R = Math.max(D.cols, D.rows) * s * P.spread;
+    let g = P.scatter, prog = null;
+    const A = anim;
+    if (A) { prog = Math.min(1, (now - A.t0) / 1000 / P.assembleS); if (prog >= 1) { S.scatter.v = A.to; S.scatter.el.value = A.to; anim = null; } }
+    dots.forEach((d, i) => {
+      let sc = g;
+      if (prog !== null) { const st = P.stagger, local = Math.min(1, Math.max(0, (prog - d.del * st) / (1 - st))); sc = A.from + (A.to - A.from) * easeOut(local); }
+      let size = Math.pow(d.size, P.gamma);
+      if (size < P.cutoff) { els[i].setAttribute('display', 'none'); return; }
+      els[i].removeAttribute('display');
+      size = (P.sizeMin + size * (1 - P.sizeMin)) * P.sizeMax;
+      size *= 1 + Math.sin(T * 2 * d.sp + d.ph) * P.breathe;
+      let x = (d.c + d.jx * P.jitter * 2) * s + Math.sin(T * d.sp + d.ph) * P.drift * s;
+      let y = (d.r + d.jy * P.jitter * 2) * s + Math.cos(T * .8 * d.sp + d.ph * 1.3) * P.drift * s;
+      if (sc > 0) {
+        const a = d.ang + P.swirl * sc * (1 + d.dist), r = R * d.dist * sc;
+        x += Math.cos(a) * r; y += Math.sin(a) * r;
+        size *= 1 - sc * .5;
+      }
+      const rad = Math.max(0, size * s / 2), e = els[i], col = colourOf(d);
+      if (P.shape === 'circle') { e.setAttribute('cx', x); e.setAttribute('cy', y); e.setAttribute('r', rad); e.setAttribute('fill', col); }
+      else if (P.shape === 'ring') { e.setAttribute('cx', x); e.setAttribute('cy', y); e.setAttribute('r', rad * .8); e.setAttribute('fill', 'none'); e.setAttribute('stroke', col); e.setAttribute('stroke-width', rad * .4); }
+      else if (P.shape === 'plus') { const w = rad * .38; e.setAttribute('d', `M${x - rad} ${y - w}h${2 * rad}v${2 * w}h${-2 * rad}zM${x - w} ${y - rad}h${2 * w}v${2 * rad}h${-2 * w}z`); e.setAttribute('fill', col); }
+      else { const k = P.shape === 'diamond' ? rad * 1.25 : rad; e.setAttribute('x', x - k); e.setAttribute('y', y - k); e.setAttribute('width', 2 * k); e.setAttribute('height', 2 * k); e.setAttribute('fill', col);
+        e.setAttribute('transform', P.shape === 'diamond' ? `rotate(45 ${x} ${y})` : ''); }
+      e.style.opacity = 1 - sc * .35;
+    });
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // ---- export / settings ----
+  const toast = m => { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 1200); };
+  const changed = () => Object.fromEntries(Object.entries(S).filter(([k, d]) => d.v !== DEF[k]).map(([k, d]) => [k, d.v]));
+  document.getElementById('export').onclick = () => {
+    // a still frame: no breathing, no scatter
+    const keep = [S.breathe.v, S.drift.v, S.scatter.v]; S.breathe.v = 0; S.drift.v = 0; S.scatter.v = 0;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const c = svg.cloneNode(true); c.removeAttribute('id'); c.removeAttribute('style');
+      c.querySelectorAll('[display=none]').forEach(e => e.remove()); c.querySelectorAll('*').forEach(e => e.removeAttribute('style'));
+      const blob = new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + c.outerHTML], { type: 'image/svg+xml' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'logo-dither.svg'; a.click();
+      [S.breathe.v, S.drift.v, S.scatter.v] = keep; toast('SVG exported');
+    }));
+  };
+  document.getElementById('copy').onclick = () => { const j = JSON.stringify(changed()); navigator.clipboard?.writeText(location.origin + location.pathname + '?p=' + encodeURIComponent(j)); toast('link with settings copied'); };
+  document.getElementById('reset').onclick = () => { for (const [k, d] of Object.entries(S)) d.v = DEF[k]; sync(); };
+  S.scatter.v = 1; play(1, 0);   // assemble on load
+</script>
+</body>
+</html>
