@@ -1,0 +1,547 @@
+// Hero v4 (edited in place from now on; git keeps the history).
+//   Field:   v3's analytic ripple drops (smooth, liked) + a lava zone around him: ripples damp, slow lava swell, denser dots,
+//            lighter palette shades + a soft glow. The zone only blends amplitude/colour (no time warp, so nothing tears).
+//            In the About fold the drops crossfade into a noisy sine swell.
+//   Photo:   v2's pixelation in place: dots appear on the field's grid in Bayer order, then the resolution refines
+//            (6.5 → 3.25 → 1.6 → .8 → photo), duo tint (pale/teal/navy) → graded photo. v3 timing.
+//   Text:    title first (daddyyankee masked rise 2.65 s power3.out), name + credentials .5 s later.
+//   Scroll:  v2's 3D: the photo becomes a card on the left, turned in depth (right edge back) with a soft shadow;
+//            the name plate sits ahead in z at its bottom-right. About lines rise centred, slide into the right
+//            column beside the card, and fill letter by letter (opacity crossfade) as they pass the middle.
+// PALETTE (logo.png): bg #f1f0eb · navy #081339 · deep #0f2d4f · teal #0d758f · teal2 #0e95ad · pale #93c9d3 · ice #cbf4f9
+//                     accents: leaf #769747 · sun #e6b818. Nothing else.
+import Lenis from './vendor/lenis.mjs';
+import { live, panel, clamp, mix, smooth, hex, tone3 } from './lab.js';
+
+const gsap = window.gsap; gsap.registerPlugin(window.CustomEase);
+CustomEase.create('chande', 'M0,0 C0.625,0.05 0,1 1,1');
+
+const S = {
+  grid:      { v: 6.5, min: 4, max: 24, step: .5, g: 'ripple field', h: 'px between dots' },
+  dot:       { v: 1.1, min: .3, max: 4, step: .05, g: 'ripple field', h: 'resting dot radius' },
+  alpha:     { v: .34, min: .02, max: 1, g: 'ripple field', h: 'dot strength while loading' },
+  restAlpha: { v: .22, min: 0, max: 1, g: 'ripple field', h: 'dot strength at rest' },
+  speed:     { v: 315, min: 40, max: 800, step: 5, g: 'ripple field', h: 'px/s the rings travel' },
+  wave:      { v: 97, min: 16, max: 240, step: 1, g: 'ripple field', h: 'px between rings' },
+  width:     { v: 300, min: 20, max: 500, step: 5, g: 'ripple field', h: 'px: how many rings in one drop' },
+  decay:     { v: 7.2, min: .3, max: 10, step: .1, g: 'ripple field', h: 's for a drop to calm' },
+  noise:     { v: .22, min: 0, max: 1, g: 'ripple field', h: 'slow drifting noise' },
+  swell:     { v: 1.5, min: 0, max: 4, g: 'ripple field', h: 'crests grow the dots' },
+  lift:      { v: 3, min: 0, max: 12, step: .5, g: 'ripple field', h: 'px crests rise' },
+  idleEvery: { v: 4.5, min: 1, max: 20, step: .5, g: 'ripple field', h: 's between quiet drops' },
+  tapDrop:   { v: .9, min: 0, max: 2, g: 'ripple field', h: 'tap = a drop' },
+  fieldPar:  { v: .63, min: 0, max: 1, g: 'ripple field', h: 'field scroll speed (parallax)' },
+
+  lava:      { v: .85, min: 0, max: 1, g: 'lava zone', h: 'how strongly the zone around him takes over' },
+  lavaSpeed: { v: .35, min: .05, max: 1.5, g: 'lava zone', h: 'lava swell speed' },
+  lavaDense: { v: 1, min: 0, max: 1, g: 'lava zone', h: 'extra dots in the zone (0 = off)' },
+  lavaAlpha: { v: .6, min: .1, max: 1, g: 'lava zone' },
+  glow:      { v: .55, min: 0, max: 1, g: 'lava zone', h: 'soft pale glow under the zone' },
+  weightFrom:{ v: .4, min: 0, max: 1.5, step: .01, g: 'about fold', h: 'screens of scroll: the card starts weighing on the field' },
+  weightTo:  { v: .58, min: 0, max: 1.5, step: .01, g: 'about fold' },
+  weightAmp: { v: .7, min: 0, max: 2, g: 'about fold', h: 'height of the wide rings around the card' },
+  weightReach:{ v: 150, min: 40, max: 400, step: 5, g: 'about fold', h: 'px the weight reaches from the card edge' },
+  sineAmp:   { v: .75, min: 0, max: 2, g: 'about fold', h: 'noisy sine swell height' },
+  sineSpeed: { v: .55, min: .05, max: 2, g: 'about fold' },
+
+  logoH:     { v: 170, min: 40, max: 420, step: 2, g: 'preloader', h: 'px logo height (v2: 170)' },
+  logoY:     { v: .13, min: 0, max: .6, g: 'preloader', h: 'logo centre, from the top of his figure (head ≈ .13)' },
+  logoDy:    { v: 20, min: -200, max: 200, step: 1, g: 'preloader', h: 'px nudge down' },
+  logoAlpha: { v: 1, min: .1, max: 1, g: 'preloader', h: 'logo strength (v2: full)' },
+  logoFill:  { v: 1.3, min: .5, max: 3, step: .05, g: 'preloader', h: 'logo dot fullness (v2)' },
+  logoOut:   { v: 1, min: .3, max: 3, step: .05, g: 'preloader', h: 's the logo dissolves (Bayer order) as he builds' },
+  minLoad:   { v: 2.4, min: .4, max: 6, step: .1, g: 'timing', h: 's' },
+  textDur:   { v: 2.65, min: .3, max: 4, step: .05, g: 'timing', h: 's masked rise' },
+  lineStag:  { v: .12, min: 0, max: .5, step: .01, g: 'timing' },
+  charStag:  { v: .03, min: 0, max: .15, step: .005, g: 'timing' },
+  imgDur:    { v: 1.5, min: .3, max: 4, step: .05, g: 'timing', h: 's pixelation refine' },
+  nameLag:   { v: .5, min: 0, max: 1.5, step: .05, g: 'timing', h: 's name after title' },
+  dockEnd:   { v: .71, min: .15, max: 1.2, g: 'timing', h: 'screens of scroll to dock the title' },
+  splitEnd:  { v: .75, min: .2, max: 1.5, g: 'timing', h: 'screens of scroll to finish the 3D split' },
+  cardIn:    { v: .06, min: 0, max: 1, step: .01, g: 'timing', h: 'screens of scroll: the page-copy card is fully in' },
+  skinFrom:  { v: .25, min: 0, max: 1.5, step: .01, g: 'timing', h: 'screens of scroll: the whole card starts crossfading to blue' },
+  skinTo:    { v: .35, min: 0, max: 1.5, step: .01, g: 'timing', h: 'screens of scroll: fully blue' },
+  shineFrom: { v: .3, min: 0, max: 1.5, step: .01, g: 'timing', h: 'screens of scroll: card gloss + photo sheen/glare/matte grain start' },
+  mqFrom:    { v: .3, min: 0, max: 1.5, step: .01, g: 'timing', h: 'screens of scroll: the banner lanes start sliding in from the card sides' },
+  mqTo:      { v: .46, min: 0, max: 1.5, step: .01, g: 'timing', h: 'screens of scroll: banner settled' },
+  shineTo:   { v: .42, min: 0, max: 1.5, step: .01, g: 'timing', h: 'screens of scroll: fully a card' },
+  hud:       { v: 'on', opts: ['on', 'off'], g: 'timing', h: 'live scroll numbers (bottom-left)' },
+
+  backTop:   { v: 4.5, min: 0, max: 40, step: .5, g: 'layout', h: 'svh' },
+  backFit:   { v: .89, min: .4, max: 1.2, g: 'layout' },
+  navPx:     { v: 21, min: 10, max: 30, step: .5, g: 'layout' },
+  imgH:      { v: 76, min: 40, max: 100, step: .5, g: 'layout', h: 'svh' },
+  nameTop:   { v: 69, min: 30, max: 92, step: .5, g: 'layout', h: 'svh' },
+  nameFit:   { v: .84, min: .3, max: 1.2, g: 'layout' },
+  cardW:     { v: .5, min: .3, max: .7, g: 'layout', h: 'card width, share of the screen' },
+  cardH:     { v: .44, min: .25, max: .7, g: 'layout', h: 'card height, share of the screen' },
+  cardTop:   { v: .19, min: .05, max: .4, g: 'layout' },
+
+  parRot:    { v: 3, min: 0, max: 10, step: .1, g: '3D', h: 'deg the camera turns' },
+  parX:      { v: 10, min: 0, max: 40, g: '3D', h: 'px' },
+  parY:      { v: 7, min: 0, max: 40, g: '3D', h: 'px' },
+  idle:      { v: .6, min: 0, max: 1.5, g: '3D', h: 'idle drift' },
+  cardRot:   { v: 14, min: 0, max: 35, step: .5, g: '3D', h: 'deg the card turns (right edge back)' },
+  depth:     { v: 60, min: 0, max: 200, g: '3D', h: 'px the card goes back / the plate comes forward' },
+
+  grade:     { v: .55, min: 0, max: 1, g: 'photo' },
+  sat:       { v: .78, min: 0, max: 1.5, g: 'photo' },
+  screen:    { v: .22, min: 0, max: 1, g: 'photo' },
+  screenCell:{ v: 3, min: 1.5, max: 10, step: .25, g: 'photo', h: 'px' },
+  grain:     { v: .045, min: 0, max: .3, step: .005, g: 'photo' },
+  duoC:      { v: 1.4, min: .2, max: 3, g: 'photo', h: 'duo-tone contrast while pixelating' },
+};
+const { P, DEF } = live(S);
+const $ = id => document.getElementById(id);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const BG = hex('#f1f0eb'), NAVY = hex('#081339'), DEEP = hex('#0f2d4f'), TEAL = hex('#0d758f'), TEAL2 = hex('#0e95ad'),
+  PALE = hex('#93c9d3'), ICE = hex('#cbf4f9'), LEAF = hex('#769747'), SUN = hex('#e6b818');
+const RAMP = [DEEP, NAVY, TEAL, TEAL2, PALE], LRAMP = [TEAL2, PALE, ICE];
+const rampInto = (o, R, u) => { const n = R.length - 1, x = clamp(u) * n, i = Math.min(n - 1, x | 0), f = x - i, a = R[i], b = R[i + 1]; o[0] = a[0] + (b[0] - a[0]) * f; o[1] = a[1] + (b[1] - a[1]) * f; o[2] = a[2] + (b[2] - a[2]) * f; };
+const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a.toFixed(3)})`;
+const io3 = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const f2 = v => v.toFixed(2);
+let W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
+
+// ---------- smooth scroll ----------
+const lenis = new Lenis({ lerp: .1 });
+gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0);
+lenis.stop();
+const scrollPos = () => lenis.animatedScroll ?? scrollY;
+
+// ---------- text ----------
+const nameEl = $('name'), subEl = $('sub');
+nameEl.innerHTML = 'Manish Kumar'.split(' ').map(w => `<span class="w">${[...w].map(c => `<span class="cm"><span>${c}</span></span>`).join('')}</span>`).join(' ');
+const titleEl = $('title'), titleX = $('titleX');
+// letters in their own masks (title lines of both copies, and the credentials), so they rise letter by letter
+const esc = c => c === '&' ? '&amp;' : c === '<' ? '&lt;' : c;
+const splitChars = el => { el.innerHTML = el.textContent.split(' ').map(w => `<span class="w">${[...w].map(c => `<span class="cm"><span>${esc(c)}</span></span>`).join('')}</span>`).join(' '); return [...el.querySelectorAll('.cm > span')]; };
+const TCH = [titleEl, titleX].map(el => [...el.querySelectorAll('.m > span')].map(splitChars));   // [copy][line] → chars
+const tLine = i => [TCH[0][i], TCH[1][i]];
+const nameChars = [...nameEl.querySelectorAll('.cm > span')], subLine = subEl.querySelector('.m > span'), subChars = splitChars(subLine);
+const preSpans = document.querySelectorAll('#pre .m > span');
+gsap.set([...TCH.flat(2), ...nameChars, ...subChars, ...preSpans], { yPercent: 110 });
+$('menuDots').innerHTML = [0, 1, 2].flatMap(r => [0, 1, 2].map(c => `<circle cx="${2 + c * 8}" cy="${2 + r * 8}" r="1.9"/>`)).join('');
+const menuDots = [...$('menuDots').children]; gsap.set(menuDots, { scale: 0 });
+nameEl.style.transformOrigin = '50% 0'; subEl.style.transformOrigin = '50% 0';
+
+// About lines: words kept whole, every letter its own span for the fill
+const LINES = [...document.querySelectorAll('.al')].map(el => {
+  el.innerHTML = el.textContent.trim().split(' ').map(w => `<span class="w">${[...w].map(c => `<span class="c">${c}</span>`).join('')}</span>`).join(' ');
+  const ch = [...el.querySelectorAll('.c')];
+  return { el, ch, op: new Float32Array(ch.length).fill(.16), docY: 0, h: 0 };
+});
+
+// ---------- layout ----------
+const fig = $('fig'), img = $('doctor'), card = $('card'), port = $('port'), clipEl = $('clip'), cardbg = $('cardbg');
+const LANES = [...document.querySelectorAll('#mq .lane')];
+const nGrainM = $('ngrainM'); let nGrainK = -1;
+const pfoil = $('pfoil'), pgloss = $('pgloss'), cardStage = $('cardStage'), hud = $('hud'), gloss = $('gloss'), grainL = $('grainL'), skin = $('skin'), skinIn = $('skinIn'), holo = $('holo');
+const nameLay = $('nameLay'), plate = $('plate'), about = $('about'), cue = $('cue');
+let T = {}, FR = {}, PL = {}, NM = {}, COL = {}, aboutTop = 0, unstickAt = 1e9;
+function layout() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
+  const r = document.documentElement.style;
+  r.setProperty('--imgH', P.imgH); r.setProperty('--nameTop', P.nameTop);
+  // title (two identical copies)
+  for (const el of [titleEl, titleX]) el.style.fontSize = '100px';
+  const F = 100 * W * P.backFit / titleEl.offsetWidth;
+  for (const el of [titleEl, titleX]) el.style.fontSize = F + 'px';
+  T = { F, x0: (W - titleEl.offsetWidth) / 2, y0: P.backTop / 100 * H, s: P.navPx / F, x1: 16, y1: 14 };
+  // name fitted to the width, sub under it
+  nameEl.style.fontSize = '100px';
+  const nw100 = [...nameEl.querySelectorAll('.w')].reduce((a, s) => a + s.offsetWidth, 0) + 30;
+  const nf = 100 * W * P.nameFit / nw100; nameEl.style.fontSize = nf + 'px';
+  const nameTopPx = P.nameTop / 100 * H, nameW = W * P.nameFit;
+  subEl.style.top = (nameTopPx + nf * 1.12) + 'px';
+  subLine.style.display = 'inline-block'; const subW = subLine.offsetWidth, subH = subLine.offsetHeight; subLine.style.display = '';
+  // the card (sketch: left, about half the width, upper middle)
+  FR = { l: 12, w: W * P.cardW - 8, t: H * P.cardTop, h: H * P.cardH };
+  skin.style.setProperty('--mqF', (FR.h * .25).toFixed(1) + 'px');
+  const figH = fig.offsetHeight || H * P.imgH / 100;
+  FR.k = FR.h * 1.21 / figH;                               // he stays big: head near the card top, bottom cropped by it
+  FR.cx = FR.l + FR.w / 2; FR.bot = FR.t + FR.h * .05 + FR.h * 1.21;
+  // the name plate: under the card's bottom-right, ahead in z
+  const pw = FR.w * .92, ns = (pw - 26) / nameW, ss = Math.min(.85, (pw - 26) / Math.max(1, subW));
+  const ph = 13 + nf * ns * 1.04 + 5 + subH * ss + 13;
+  PL = { l: FR.l + FR.w * .16, t: FR.t + FR.h - 24, w: pw, h: ph };
+  PL.cx = PL.l + pw / 2; PL.cy = PL.t + ph / 2;
+  Object.assign(plate.style, { left: PL.l + 'px', top: PL.t + 'px', width: pw + 'px', height: ph + 'px' });
+  NM = { top: nameTopPx, ns, ss, dx: PL.cx - W / 2, ny: PL.t + 13 - nameTopPx, sy: PL.t + 13 + nf * ns * 1.04 + 5 - (nameTopPx + nf * 1.12) };
+  // the column beside the card
+  COL = { l: FR.l + FR.w + 20, band: PL.t + PL.h + 6 }; COL.w = W - COL.l - 14; COL.dx = (W - COL.w) / 2 - COL.l;
+  for (const L of LINES) { L.el.style.width = COL.w + 'px'; L.el.style.marginLeft = COL.l + 'px'; }
+  const heads = LINES.filter(L => L.el.classList.contains('ah'));
+  if (heads.length) {
+    heads.forEach(L => L.el.style.fontSize = '100px');
+    const widest = Math.max(...heads.map(L => { const ws = [...L.el.querySelectorAll('.w')]; return ws.reduce((a, w) => a + w.offsetWidth, 0) + (ws.length - 1) * 25; }));
+    const hf = Math.min(80, 100 * COL.w / widest * .98); heads.forEach(L => L.el.style.fontSize = hf + 'px');
+  }
+  aboutTop = about.offsetTop;
+  for (const L of LINES) { L.docY = aboutTop + L.el.offsetTop; L.h = L.el.offsetHeight; }
+  unstickAt = aboutTop + about.offsetHeight - H;
+  field.width = W * dpr; field.height = H * dpr;
+  sizeCard(); sampleLogo();
+}
+
+// ---------- the ripple field ----------
+const field = $('field'), fx = field.getContext('2d');
+const drops = [];
+function drop(x, y, A, t = performance.now() / 1000) { drops.push({ x, y: y + scrollPos() * P.fieldPar, A, t }); if (drops.length > 10) drops.shift(); }
+let loadP = 0, rest = 0, lavaIn = 0;
+// the dither logo (v2): logo-dots.json drawn into the field's own cells while it loads; dissolves in Bayer order on enter
+const BAY4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
+const LG = { D: null, lc: null, col: null, cols: 0, rows: 0, out: 0, fade: 0 };
+fetch('logo-dots.json').then(r => r.json()).then(D => { LG.D = D; sampleLogo(); }).catch(() => {});
+function sampleLogo() {
+  const D = LG.D; if (!D) return;
+  const st = P.grid, ox = (W % st) / 2, cols = Math.ceil(W / st) + 1, rows = Math.ceil(H / st) + 2;
+  const c = document.createElement('canvas'); c.width = cols; c.height = rows; const x = c.getContext('2d', { willReadFrequently: true });
+  x.setTransform(1 / st, 0, 0, 1 / st, -ox / st + .5, .5);
+  // where his head will be: the figure stands centred on the bottom edge, imgH tall
+  const fh = H * P.imgH / 100, cyH = H - fh + fh * P.logoY + P.logoDy, s = P.logoH / D.rows;
+  LG.cy = cyH; const x0 = W / 2 - (D.cols - 1) / 2 * s, y0 = cyH - (D.rows - 1) / 2 * s;
+  for (const [cc, r, size, tone] of D.dots) { const k = tone3(TEAL, DEEP, NAVY, tone); x.fillStyle = `rgb(${k[0] | 0},${k[1] | 0},${k[2] | 0})`; x.beginPath(); x.arc(x0 + cc * s, y0 + r * s, Math.max(.3, size * s * .5), 0, 6.283); x.fill(); }
+  const d = x.getImageData(0, 0, cols, rows).data;
+  LG.cols = cols; LG.rows = rows; LG.lc = new Float32Array(cols * rows); LG.col = new Uint8ClampedArray(cols * rows * 3);
+  for (let q = 0; q < cols * rows; q++) { const a = d[q * 4 + 3] / 255; LG.lc[q] = a; if (a > 0) for (let ch = 0; ch < 3; ch++) LG.col[q * 3 + ch] = d[q * 4 + ch] / a; }
+}
+const cA = [0, 0, 0], cB = [0, 0, 0];
+function drawField(t, s, Z, fold) {
+  fx.setTransform(dpr, 0, 0, dpr, 0, 0); fx.clearRect(0, 0, W, H);
+  const st = P.grid, fs = s * P.fieldPar, oy = -(fs % st), ox = (W % st) / 2, k = 2 * Math.PI / P.wave, w2 = P.width * P.width;
+  const cx = W / 2, cy = H / 2, maxR = Math.hypot(cx, cy), showR = smooth(0, 1, loadP) * (maxR + 160);
+  const baseA = mix(P.alpha, P.restAlpha, rest), live = drops.filter(d => t - d.t < P.decay * 3.5);
+  const zk = Z.k * P.lava, irx = 1 / Z.rx, iry = 1 / Z.ry, ls = P.lavaSpeed;
+  const logoOn = LG.lc && LG.out < 1 && LG.fade > 0 && s < 2;
+  // the glow: one soft pale ellipse under the zone
+  if (zk > .01 && P.glow > 0) {
+    fx.save(); fx.translate(Z.cx, Z.cy); fx.scale(Z.rx, Z.ry);
+    const g = fx.createRadialGradient(0, 0, 0, 0, 0, 1.1);
+    g.addColorStop(0, rgba(PALE, .42 * P.glow * zk)); g.addColorStop(.5, rgba(ICE, .3 * P.glow * zk)); g.addColorStop(1, rgba(ICE, 0));
+    fx.fillStyle = g; fx.beginPath(); fx.arc(0, 0, 1.1, 0, 6.283); fx.fill(); fx.restore();
+  }
+  const zoneV = (x, y) => { if (zk <= 0) return 0; const u = (x - Z.cx) * irx, v = (y - Z.cy) * iry; return zk * (1 - smooth(.3, 1, u * u + v * v)); };
+  const lavaN = (x, gy) => .55 * Math.sin(x * .017 + t * ls + 1.6 * Math.sin(gy * .012 - t * ls * .6)) * Math.sin(gy * .015 - t * ls * .8 + 1.2 * Math.sin(x * .01 + t * ls * .5));
+  for (let y = oy - st; y < H + st; y += st) for (let x = ox; x < W; x += st) {
+    const vis = 1 - smooth(showR - 160, showR, Math.hypot(x - cx, y - cy));
+    let lw = 0, lq = 0, lc = 0;
+    if (logoOn) { const i = Math.round((x - ox) / st), j = Math.round((y - oy) / st);
+      if (i >= 0 && j >= 0 && i < LG.cols && j < LG.rows) { lq = j * LG.cols + i; lc = LG.lc[lq];
+        if (lc > 0) lw = smooth(0, .15, lc) * (1 - io3(clamp(LG.out * 1.5 - BAY4[(j & 3) * 4 + (i & 3)] * .5))) * LG.fade; } }
+    if (vis <= 0 && lw <= 0) continue;
+    const gy = y + fs; let h = 0;
+    if (fold < 1) for (const d of live) {
+      const a = t - d.t; if (a < 0) continue;
+      const r = Math.hypot(x - d.x, gy - d.y), dr = r - a * P.speed;
+      h += d.A * Math.exp(-a / P.decay) * Math.exp(-dr * dr / w2) * Math.sin(dr * k) / (1 + r / 500);
+    }
+    const n = Math.sin(x * .011 + t * .33 + 1.7 * Math.sin(gy * .008 - t * .21)) * Math.sin(gy * .012 - t * .26 + 1.3 * Math.sin(x * .007 + t * .17));
+    const V = zoneV(x, y);
+    let z = h * (1 - .7 * V) + P.noise * n * .6;
+    if (fold > 0) z = mix(z, P.sineAmp * (.6 * Math.sin(x * .016 + gy * .005 - t * P.sineSpeed + 1.3 * n) + .3 * n), fold);
+    if (V > 0) z += V * lavaN(x, gy);
+    // the card weighs on the ground: wide slow rings from its edges, bigger and more accented dots near it
+    let wp = 0;
+    if (Z.wt > 0) { const ddx = Math.max(Math.abs(x - Z.wx) - Z.whw, 0), ddy = Math.max(Math.abs(y - Z.wy) - Z.whh, 0), dd = Math.sqrt(ddx * ddx + ddy * ddy);
+      wp = Z.wt * Math.exp(-dd / P.weightReach); z += wp * P.weightAmp * Math.sin(dd * .045 - t * 1.1); }
+    rampInto(cA, RAMP, .35 + z * .55 + wp * .22);
+    let a = clamp(baseA * (1 + .9 * z) * (1 + .9 * wp)) * vis;
+    if (V > 0) {
+      rampInto(cB, LRAMP, .35 + z * .6);
+      const ak = V * smooth(.4, .95, z) * .35, ac = .5 + .5 * Math.sin(x * .013 + gy * .009 + t * .1);
+      cB[0] += (LEAF[0] + (SUN[0] - LEAF[0]) * ac - cB[0]) * ak; cB[1] += (LEAF[1] + (SUN[1] - LEAF[1]) * ac - cB[1]) * ak; cB[2] += (LEAF[2] + (SUN[2] - LEAF[2]) * ac - cB[2]) * ak;
+      cA[0] += (cB[0] - cA[0]) * V; cA[1] += (cB[1] - cA[1]) * V; cA[2] += (cB[2] - cA[2]) * V;
+      a = mix(a, clamp(P.lavaAlpha * (1 + .5 * z)) * vis, V);
+    }
+    let rad = Math.max(.15, P.dot * (1 + P.swell * z) * (1 + .25 * V) * (1 + .45 * wp));
+    if (lw > 0) { const q3 = lq * 3, rl = st * .56 * Math.sqrt(Math.min(1, lc * P.logoFill));   
+      rad = mix(rad, rl, lw); }   // monochrome: same colour and strength as the field dots; only the dot size draws the shape
+    if (a < .01) continue;
+    fx.fillStyle = rgba(cA, a);
+    fx.beginPath(); fx.arc(x, y - z * P.lift * (1 - lw), rad, 0, 6.283); fx.fill();   // logo dots sit still
+  }
+  // denser dots inside the zone: a second grid offset by half a cell, fading in with the zone
+  if (zk > .02 && P.lavaDense > 0) {
+    const x0 = Math.max(0, Z.cx - Z.rx), x1 = Math.min(W, Z.cx + Z.rx), y0 = Math.max(-st, Z.cy - Z.ry), y1 = Math.min(H + st, Z.cy + Z.ry);
+    const bx = ox + st / 2, by = oy + st / 2;
+    const xs = bx + Math.ceil((x0 - bx) / st) * st, ys = by + Math.ceil((y0 - by) / st) * st;
+    for (let y = ys; y < y1; y += st) for (let x = xs; x < x1; x += st) {
+      const V = zoneV(x, y) * P.lavaDense; if (V < .06) continue;
+      const vis = 1 - smooth(showR - 160, showR, Math.hypot(x - cx, y - cy)); if (vis <= 0) continue;
+      const gy = y + fs, z = V * lavaN(x, gy) + P.noise * .3 * Math.sin(x * .011 + t * .33) * Math.sin(gy * .012 - t * .26);
+      rampInto(cB, LRAMP, .45 + z * .6);
+      const a = clamp(P.lavaAlpha * .85 * V * (1 + .5 * z)) * vis; if (a < .01) continue;
+      fx.fillStyle = rgba(cB, a);
+      fx.beginPath(); fx.arc(x, y - z * P.lift, Math.max(.15, P.dot * .85 * (1 + P.swell * z)), 0, 6.283); fx.fill();
+    }
+  }
+}
+
+// ---------- the photo: v2 pixelation on the field's grid → v3 graded photo ----------
+const gl = card.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false });
+const FS = `#version 300 es
+precision highp float;
+uniform sampler2D T; uniform vec2 R, off, tilt; uniform float shine, t, cellBase, lvl, steps, appear, tintQ, duoC, texK, grade, sat, scr, scrCell, grain;
+uniform vec3 cL, cM, cK, cS, cP;
+in vec2 v; out vec4 o;
+const float B[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
+float bay(vec2 q){ ivec2 i = ivec2(mod(q, 4.)); return (B[i.y * 4 + i.x] + .5) / 16.; }
+vec3 tone3(float x){ return x < .5 ? mix(cL, cM, x * 2.) : mix(cM, cK, x * 2. - 1.); }
+float lum(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
+float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+vec3 gradeC(vec3 c){
+  float l = lum(c); c = mix(vec3(l), c, sat);
+  vec3 split = mix(cS, cP, smoothstep(.04, .96, l));
+  return clamp(mix(c, split * (.62 + .38 * c / max(l, .05)), grade * .6), 0., 1.);
+}
+vec4 dots(vec2 p){
+  vec2 q0 = floor((p - off) / cellBase + .5);
+  float th = bay(q0) * .72 + clamp(q0.y * cellBase / R.y, 0., 1.) * .28;   // Bayer order, a touch top-first
+  float ap = smoothstep(th * .82, th * .82 + .18, appear);
+  if (ap <= 0.) return vec4(0.);
+  float L0 = floor(lvl), f = lvl - L0, cA = cellBase / exp2(L0);
+  vec2 qA = floor((p - off) / cA + .5);
+  float L = L0 + (bay(qA) < f ? 1. : 0.);
+  if (L >= steps) return vec4(-1.);
+  float c = cellBase / exp2(L);
+  vec2 q = floor((p - off) / c + .5), cc = q * c + off;
+  vec4 s = textureLod(T, cc / R, log2(max(1., c * texK)));
+  vec3 col = s.a > .001 ? s.rgb / s.a : vec3(0.);
+  float l = lum(col), r = c * .58 * (.35 + .65 * (1. - l)) * smoothstep(.02, .2, s.a) * ap;
+  if (r < .35) return vec4(0.);
+  float m = 1. - smoothstep(r - .75, r + .75, length(p - cc));
+  float tq = smoothstep(0., 1., clamp(tintQ * 1.8 - bay(q) * .8, 0., 1.));
+  vec3 fc = mix(tone3(clamp(.5 + (.5 - l) * duoC, 0., 1.)), gradeC(col), tq);
+  return vec4(fc * m, m);
+}
+vec4 photo(vec2 p){
+  vec4 s = texture(T, v); if (s.a < .002) return vec4(0.);
+  vec3 c = gradeC(s.rgb / s.a);
+  vec2 rc = fract(mat2(.7071, -.7071, .7071, .7071) * p / scrCell) - .5;
+  float dm = 1. - smoothstep(-.08, .08, length(rc) - sqrt(max(0., 1. - lum(c))) * .6);
+  c = c * (1. - scr * .38 * dm) + scr * .05 * (1. - dm);
+  // printed on a card: flatter matte tone, coarser grain, a sheen band and a soft glare that follow the tilt
+  c = mix(c, c * .9 + .05, shine * .6);
+  c += (hash(floor(p / (1. + shine)) + floor(t * 9.) * 17.) - .5) * (grain + shine * .07);
+  float sb = exp(-pow((v.x * .8 + v.y * .5 - .62 - tilt.x * .55 + tilt.y * .3 - .12 * sin(t * .25)) * 5., 2.));
+  vec2 gp = vec2(.28, .22) + tilt * vec2(.25, .18);
+  float gw = exp(-dot(v - gp, v - gp) * 12.);
+  c += shine * (sb * .2 * cL + gw * .16 * cP);
+  return vec4(clamp(c, 0., 1.) * s.a, s.a);
+}
+void main(){
+  vec2 p = v * R; vec4 d = dots(p);
+  o = d.a < 0. ? photo(p) : d;
+}`;
+let G = null, shineO = 0;
+// matte grain for the card: one 160px noise tile made once (cheap; no live SVG filter on a full-screen layer)
+{ const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d'), d = x.createImageData(160, 160);
+  for (let i = 0; i < d.data.length; i += 4) { const v = 96 + Math.random() * 64 | 0; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+  x.putImageData(d, 0, 0); const u = `url(${c.toDataURL()})`; document.getElementById('grainL').style.backgroundImage = u; document.getElementById('pgrain').style.backgroundImage = u; }
+function glInit() {
+  if (!gl) { fig.classList.add('noGL'); return; }
+  const mk = (ty, src) => { const s = gl.createShader(ty); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  const pr = gl.createProgram();
+  gl.attachShader(pr, mk(gl.VERTEX_SHADER, `#version 300 es
+in vec2 a; out vec2 v; void main(){ v = vec2(a.x * .5 + .5, .5 - a.y * .5); gl_Position = vec4(a, 0., 1.); }`));
+  gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+  gl.useProgram(pr);
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const al = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(al); gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
+  const U = {}; for (const n of 'T R off tilt shine t cellBase lvl steps appear tintQ duoC texK grade sat scr scrCell grain cL cM cK cS cP'.split(' ')) U[n] = gl.getUniformLocation(pr, n);
+  G = { U, tex: gl.createTexture(), ok: false };
+}
+function glTex() {
+  if (!G) return;
+  gl.bindTexture(gl.TEXTURE_2D, G.tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  G.ok = true;
+}
+function sizeCard() { if (fig.offsetWidth) { card.width = Math.round(fig.offsetWidth * dpr); card.height = Math.round(fig.offsetHeight * dpr); } }
+const REV = { appear: 0, lvl: 0, tint: 0 }, STEPS = 4;
+let gridOff = [0, 0];
+function drawCard(t) {
+  if (!G?.ok || !card.width) return;
+  const U = G.U, st = P.grid, md = (a, m) => ((a % m) + m) % m;
+  gl.viewport(0, 0, card.width, card.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform1i(U.T, 0); gl.uniform2f(U.R, card.width, card.height); gl.uniform1f(U.t, t);
+  gl.uniform2f(U.tilt, cam.x, cam.y); gl.uniform1f(U.shine, shineO);
+  gl.uniform2f(U.off, md(gridOff[0], st) * dpr, md(gridOff[1], st) * dpr);
+  gl.uniform1f(U.cellBase, st * dpr); gl.uniform1f(U.lvl, REV.lvl); gl.uniform1f(U.steps, STEPS); gl.uniform1f(U.appear, REV.appear);
+  gl.uniform1f(U.tintQ, REV.tint); gl.uniform1f(U.duoC, P.duoC); gl.uniform1f(U.texK, img.naturalWidth / card.width);
+  gl.uniform1f(U.grade, P.grade); gl.uniform1f(U.sat, P.sat); gl.uniform1f(U.scr, P.screen); gl.uniform1f(U.scrCell, P.screenCell * dpr); gl.uniform1f(U.grain, P.grain);
+  const v3 = (u, c) => gl.uniform3f(u, c[0] / 255, c[1] / 255, c[2] / 255);
+  v3(U.cL, PALE); v3(U.cM, TEAL); v3(U.cK, NAVY); v3(U.cS, DEEP); v3(U.cP, BG);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+// ---------- load + entrance ----------
+let ready = false, entered = false, parOn = 0, cueIn = 0;
+async function load() {
+  img.src = '../assets/img/hero/doctor_front_ai_nobg.webp';
+  try { await Promise.all([img.decode(), document.fonts.ready]); } catch {}
+  layout(); glTex(); ready = true;
+}
+const tPre = gsap.timeline({ delay: .15 }).to(preSpans, { yPercent: 0, duration: P.textDur * .5, ease: 'power3.out', stagger: P.lineStag });
+function enter() {
+  entered = true; tPre.kill();                               // the intro tween must not fight the exit (that was the stuck "100")
+  const nl = P.nameLag, tx0 = Math.max(.3, .7 + P.imgDur - .1), rise = { duration: P.textDur, ease: 'power3.out' }, tl = gsap.timeline();
+  tl.to(preSpans, { yPercent: -140, duration: .6, ease: 'power3.inOut', stagger: .05, overwrite: true })
+    .set('#pre', { autoAlpha: 0 }, .75)
+    .add(() => drop(W / 2, LG.cy ?? H * .4, 1.3), .2)
+    .to(LG, { out: 1, duration: P.logoOut, ease: 'power1.inOut' }, .15)
+    .to(REV, { appear: 1, duration: .8, ease: 'power2.out' }, .3)
+    .to(REV, { lvl: STEPS, duration: P.imgDur, ease: 'power2.inOut' }, .7)
+    .to(REV, { tint: 1, duration: P.imgDur * .9, ease: 'power1.inOut' }, .85)
+    // text waits for the card: starts .1 s before the pixelation finishes (.7 + imgDur)
+    .to(tLine(0)[0], { yPercent: 0, ...rise, stagger: P.charStag }, tx0).to(tLine(0)[1], { yPercent: 0, ...rise, stagger: P.charStag }, tx0)
+    .to(tLine(1)[0], { yPercent: 0, ...rise, stagger: P.charStag }, tx0 + P.lineStag).to(tLine(1)[1], { yPercent: 0, ...rise, stagger: P.charStag }, tx0 + P.lineStag)
+    .to(nameChars, { yPercent: 0, ...rise, stagger: P.charStag }, tx0 + nl)
+    .to(subChars, { yPercent: 0, ...rise, duration: P.textDur * .8, stagger: P.charStag * .6 }, tx0 + .3 + nl)
+    .to(menuDots, { scale: 1, duration: .9, ease: 'chande', stagger: .04 }, 1.0)
+    .to({}, { duration: 1.2, onUpdate() { cueIn = this.progress(); } }, 1.8)
+    .to({}, { duration: 1.4, onUpdate() { rest = this.progress(); } }, .6)
+    .to({}, { duration: 1.4, ease: 'power2.inOut', onUpdate() { lavaIn = this.ratio; } }, .7 + P.imgDur)   // the lava zone eases in only once he is fully built
+    .add(() => { document.body.classList.remove('loading'); lenis.start(); }, 1.2);
+  if (!G) gsap.fromTo(img, { opacity: 0 }, { opacity: 1, duration: 1.2, ease: 'power2.out', delay: .4 });
+  if (reduced) tl.progress(1);
+}
+
+// ---------- camera (v2): idle drift + pointer + sideways drag + tilt, eased .07 ----------
+const cam = { x: 0, y: 0 }; let drag = null, gyro = null, mouse = null;
+addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse') mouse = { x: e.clientX / innerWidth * 2 - 1, y: e.clientY / innerHeight * 2 - 1 };
+  if (drag && e.pointerId === drag.id) drag.dx = clamp((e.clientX - drag.x) / (innerWidth * .45), -1, 1);
+}, { passive: true });
+addEventListener('pointerdown', e => {
+  if (e.target.closest('.sheet,.menu,.lp,.lp-btn,#titleX')) return;
+  if (e.pointerType !== 'mouse') drag = { id: e.pointerId, x: e.clientX, dx: 0 };
+  drop(e.clientX, e.clientY, P.tapDrop);
+  if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission && !gyro) DeviceOrientationEvent.requestPermission().catch(() => {});
+}, { passive: true });
+addEventListener('pointerup', () => { drag = null; }); addEventListener('pointercancel', () => { drag = null; });
+addEventListener('deviceorientation', e => { if (e.gamma == null) return; gyro = { x: clamp(e.gamma / 25, -1, 1), y: clamp((e.beta - 50) / 25, -1, 1) }; });
+
+// ---------- every frame ----------
+let nextIdle = 0, readyAt = null; const t0 = performance.now() / 1000;
+gsap.ticker.add(() => {
+  const now = performance.now() / 1000, t = now - t0;
+  if (!entered) {
+    const tp = clamp(t / P.minLoad), ep = tp < .5 ? 2 * tp * tp : 1 - Math.pow(-2 * tp + 2, 2) / 2;
+    if (ready && readyAt === null) readyAt = now;
+    const tail = readyAt === null ? 0 : clamp((now - readyAt) / .45);
+    loadP = ready ? Math.min(ep, mix(Math.min(ep, .9), 1, tail)) : Math.min(ep, .9);
+    $('num').textContent = String(Math.round(loadP * 100)).padStart(3, '0');
+    LG.fade = io3(clamp(t / .6));
+    if (loadP >= 1) enter();
+  }
+  if (t > .3 && !drops.length) drop(W / 2, LG.cy ?? H / 2, 1);   // the ripple starts under the logo
+  if (entered && now > nextIdle) { nextIdle = now + P.idleEvery * (.7 + Math.random() * .6); if (rest > .9) drop(W * (.15 + Math.random() * .7), H * (.15 + Math.random() * .7), .35); }
+
+  // camera
+  if (entered) parOn = Math.min(1, parOn + .015);
+  let tx = (Math.sin(t * .23) * .5 + Math.sin(t * .11) * .3) * P.idle, ty = Math.sin(t * .17 + 1) * .4 * P.idle;
+  if (mouse) { tx += mouse.x; ty += mouse.y; }
+  if (gyro) { tx += gyro.x; ty += gyro.y; }
+  if (drag) tx += drag.dx * 1.6;
+  cam.x += (clamp(tx, -1.4, 1.4) * parOn - cam.x) * .07; cam.y += (clamp(ty, -1.2, 1.2) * parOn - cam.y) * .07;
+  if (reduced) cam.x = cam.y = 0;
+
+  const s = scrollPos(), u = Math.max(0, s - unstickAt);
+  // title: docks into the navbar; the plain navy copy crossfades into the difference copy over the move (no snap)
+  const e = io3(clamp(s / (H * P.dockEnd))), sc = mix(1, T.s, e);
+  const tt = `translate3d(${f2(mix(T.x0, T.x1, e) - cam.x * 5 * (1 - e))}px,${f2(mix(T.y0, T.y1, e) - cam.y * 3 * (1 - e))}px,0) scale(${sc.toFixed(4)})`;
+  const xf = smooth(.15, .85, e);
+  titleEl.style.transform = tt; titleX.style.transform = tt;
+  // the difference copy stays opaque; its tint ramps from black (= no change under difference) to #e1eec3 while the navy copy
+  // fades. Over the plain bg the sum stays navy the whole way (an opacity crossfade mixed the two into olive mid-move).
+  titleEl.style.opacity = (1 - xf).toFixed(3); titleX.style.opacity = 1;
+  titleX.style.color = `rgb(${(225 * xf) | 0},${(238 * xf) | 0},${(195 * xf) | 0})`; titleX.classList.toggle('on', e > .5);
+
+  // the 3D split
+  const k = io3(clamp(s / (H * P.splitEnd)));
+  const ox = mix(W / 2, FR.cx, k), oy = mix(H * .6, FR.t + FR.h / 2, k);
+  // the float once it has landed (reference: 3 s ease, lifts 7 px); the plate floats a beat later, it is nearer
+  const bw = smooth(.8, 1, k) * (reduced ? 0 : 1), bob = bw * 7 * (1 - Math.cos(t * 2.094)) / 2, bob2 = bw * 7 * (1 - Math.cos((t - .25) * 2.094)) / 2;
+  port.style.transformOrigin = `${f2(ox)}px ${f2(oy)}px`;
+  port.style.transform = `perspective(1100px) translate3d(${f2(cam.x * P.parX * .7)}px,${f2(cam.y * P.parY * .7 - u - bob)}px,${f2(-P.depth * k)}px) rotateY(${(k * P.cardRot + cam.x * P.parRot).toFixed(3)}deg) rotateX(${(k * 2.5 - cam.y * P.parRot * .6).toFixed(3)}deg)`;
+  cardStage.style.transformOrigin = port.style.transformOrigin; cardStage.style.transform = port.style.transform;   // same 3D move, one layer lower
+  clipEl.style.clipPath = k > 0 ? `inset(${f2(FR.t * k)}px ${f2((W - FR.l - FR.w) * k)}px ${f2((H - FR.t - FR.h) * k)}px ${f2(FR.l * k)}px round ${f2(22 * k)}px)` : '';
+  // the card: a full-screen copy of the page (paper + dots) that peels to the side, following the crop around him;
+  // its skin (foil, relief, carousel) crossfades in on the way
+  Object.assign(cardbg.style, { left: f2(FR.l * k) + 'px', top: f2(FR.t * k) + 'px', width: f2(mix(W, FR.w, k)) + 'px', height: f2(mix(H, FR.h, k)) + 'px', borderRadius: f2(22 * k) + 'px' });
+  const sc_ = s / H, cardO = smooth(0, Math.max(.001, P.cardIn), sc_), skinO = smooth(P.skinFrom, Math.max(P.skinFrom + .01, P.skinTo), sc_);
+  cardbg.style.opacity = cardO.toFixed(3);
+  skin.style.opacity = skinO.toFixed(3);
+  // banner lanes slide in from alternating card sides
+  const mqIn = io3(smooth(P.mqFrom, Math.max(P.mqFrom + .01, P.mqTo), sc_)), cw = mix(W, FR.w, k) * 1.15;
+  LANES.forEach((ln, i) => { ln.style.transform = `translate3d(${f2((i % 2 ? 1 : -1) * cw * (1 - mqIn))}px,0,0)`; });
+  shineO = smooth(P.shineFrom, Math.max(P.shineFrom + .01, P.shineTo), sc_);
+  gloss.style.opacity = (shineO * .9).toFixed(3); grainL.style.opacity = (shineO * .55).toFixed(3);
+  // glare hot spot rides the tilt (light from the upper left at rest), drifting a touch so it is never frozen
+  gloss.style.setProperty('--gx', f2(38 + cam.x * 34 + Math.sin(t * .3) * 6) + '%'); gloss.style.setProperty('--gy', f2(26 + cam.y * 26) + '%');
+  if (P.hud === 'on') hud.textContent = `scroll ${sc_.toFixed(2)} screens  (${s | 0}px)\nsplit  ${(clamp(s / (H * P.splitEnd)) * 100) | 0}%\ndock   ${(clamp(s / (H * P.dockEnd)) * 100) | 0}%\ncard   ${(cardO * 100) | 0}%   blue ${(skinO * 100) | 0}%   shine ${(shineO * 100) | 0}%`;
+  hud.style.display = P.hud === 'on' ? '' : 'none';
+  // parallax inside the card: the back lags him (he rides the camera forward, the card's back drifts against it)
+  skinIn.style.transform = `translate3d(${f2(-cam.x * P.parX * .7)}px,${f2(-cam.y * P.parY * .7)}px,0)`;
+  holo.style.setProperty('--hx', f2(60 + cam.x * 18) + '%'); holo.style.setProperty('--hy', f2(50 + cam.y * 14) + '%');
+  fig.style.transform = `translate3d(calc(-50% + ${f2((FR.cx - W / 2) * k)}px),${f2((FR.bot - H) * k)}px,0) scale(${mix(1, FR.k, k).toFixed(4)})`;
+  nameLay.style.transformOrigin = `${f2(mix(W / 2, PL.cx, k))}px ${f2(mix(NM.top, PL.cy, k))}px`;
+  nameLay.style.transform = `perspective(1100px) translate3d(${f2(-cam.x * P.parX * .6)}px,${f2(-cam.y * P.parY * .6 - u - bob2)}px,${f2(P.depth * .75 * k)}px) rotateY(${(k * P.cardRot * .45 + cam.x * P.parRot * .6).toFixed(3)}deg)`;
+  nameEl.style.transform = `translate3d(${f2(NM.dx * k)}px,${f2(NM.ny * k)}px,0) scale(${mix(1, NM.ns, k).toFixed(4)})`;
+  subEl.style.transform = `translate3d(${f2(NM.dx * k)}px,${f2(NM.sy * k)}px,0) scale(${mix(1, NM.ss, k).toFixed(4)})`;
+  plate.style.opacity = smooth(.35, 1, k).toFixed(3);
+  // plate crossfades in place (no slide); glossy: its sheen sweeps wider and faster than the card's, and follows the tilt harder
+  pfoil.style.setProperty('--hx', f2(60 - cam.x * 26) + '%'); pfoil.style.setProperty('--hy', f2(50 - cam.y * 20) + '%');
+  // the name's grain crossfades in with the card's shine (none at the start, as before)
+  if (Math.abs(shineO - nGrainK) > .01 || (shineO === 0) !== (nGrainK === 0)) {
+    nGrainK = shineO; nameEl.style.filter = shineO > 0 ? 'url(#ngrain)' : '';
+    nGrainM.setAttribute('values', `0 0 0 0 .03  0 0 0 0 .07  0 0 0 0 .22  ${(-1.5 * shineO).toFixed(3)} 0 0 0 ${(1.05 * shineO).toFixed(3)}`);
+  }
+  pgloss.style.setProperty('--gx', f2(40 + cam.x * 45 + Math.sin(t * .4) * 10) + '%'); pgloss.style.setProperty('--gy', f2(20 + cam.y * 40) + '%');
+  cue.style.opacity = (cueIn * (1 - smooth(0, H * .12, s))).toFixed(3);
+
+  // the field's lava zone follows him: round the standing figure, then round the card
+  const fold = smooth(aboutTop - H * .7, aboutTop - H * .05, s);
+  const Z = { cx: mix(W / 2, FR.cx, k), cy: mix(H * .6, FR.t + FR.h / 2, k) - u, rx: mix(W * .42, FR.w * .78, k), ry: mix(H * .36, FR.h * .66, k), k: lavaIn * (1 - .35 * fold),
+    wt: smooth(P.weightFrom, Math.max(P.weightFrom + .01, P.weightTo), s / H), wx: FR.cx, wy: FR.t + FR.h / 2 - u - bob, whw: FR.w / 2, whh: FR.h / 2 };
+  // the photo's dots sit on the field's grid (only matters while it pixelates in, at the top)
+  if (REV.lvl < STEPS) { const R = fig.getBoundingClientRect(), st = P.grid, fsy = s * P.fieldPar; gridOff = [(W % st) / 2 - R.left, -(fsy % st) - R.top]; }
+
+  // About lines: centred → slide into the column as they reach the card's band; letters fill as they pass the middle
+  for (const L of LINES) {
+    const top = L.docY - s;
+    if (top > H + 40 || top + L.h < -40) continue;
+    const a = (1 - smooth(COL.band - u, COL.band - u + H * .2, top)) * k;
+    L.el.style.transform = `translate3d(${f2(COL.dx * (1 - io3(a)))}px,0,0)`;
+    const f = clamp((H * .8 - top) / (H * .3)), n = L.ch.length, sw = 6;
+    for (let i = 0; i < n; i++) {
+      const o = .16 + .84 * clamp((f * (n + sw) - i) / sw);
+      if (Math.abs(o - L.op[i]) > .005) { L.op[i] = o; L.ch[i].style.opacity = o.toFixed(3); }
+    }
+  }
+
+  drawField(now, s, Z, fold);
+  if (REV.appear > 0) drawCard(t);
+});
+
+// ---------- title takes you home; menu sheet ----------
+titleX.onclick = () => lenis.scrollTo(0, { duration: 1.6, easing: x => 1 - Math.pow(1 - x, 4) });
+const sheet = $('sheet'), scrim = $('scrim');
+function openSheet() { lenis.stop(); requestAnimationFrame(() => { sheet.classList.add('on'); scrim.classList.add('on'); }); }
+function closeSheet() { sheet.classList.remove('on'); scrim.classList.remove('on'); sheet.style.transform = ''; lenis.start(); }
+$('menu').onclick = openSheet;
+scrim.onclick = closeSheet; addEventListener('keydown', e => e.key === 'Escape' && closeSheet());
+let sd = null;
+sheet.addEventListener('pointerdown', e => { if (sheet.scrollTop <= 0) sd = { y: e.clientY, dy: 0 }; });
+addEventListener('pointermove', e => { if (!sd) return; sd.dy = Math.max(0, e.clientY - sd.y); sheet.style.transition = 'none'; sheet.style.transform = `translateY(${sd.dy}px)`; });
+addEventListener('pointerup', () => { if (!sd) return; sheet.style.transition = ''; if (sd.dy > 90) closeSheet(); else sheet.style.transform = ''; sd = null; });
+
+// ---------- boot ----------
+glInit(); layout(); load();
+addEventListener('resize', () => layout());
+panel(S, DEF, { title: 'hero v4', actions: { replay: () => location.reload() }, onChange: () => layout() });
