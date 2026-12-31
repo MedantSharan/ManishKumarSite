@@ -15,6 +15,9 @@ import { live, panel, clamp, mix, smooth, hex, tone3 } from './lab.js';
 
 const gsap = window.gsap; gsap.registerPlugin(window.CustomEase);
 CustomEase.create('chande', 'M0,0 C0.625,0.05 0,1 1,1');
+// the turnover: a fast flick, then a long slow-motion glide that eases to rest
+CustomEase.create('turn', 'M0,0 C0.07,0.5 0.16,0.66 0.4,0.74 0.62,0.81 0.8,0.98 1,1');
+const turnE = gsap.parseEase('turn'), fanE = gsap.parseEase('power3.inOut');
 
 const S = {
   grid:      { v: 6.5, min: 4, max: 24, step: .5, g: 'ripple field', h: 'px between dots' },
@@ -44,6 +47,19 @@ const S = {
   aboutOut:  { v: .12, min: .02, max: 1, step: .01, g: 'about fold', h: 'screens of scroll one line takes to leave' },
   aboutHold: { v: .15, min: 0, max: 1, step: .01, g: 'about fold', h: 'screens the last line stays before the text leaves (at least)' },
   aboutPar:  { v: .08, min: 0, max: .5, g: 'about fold', h: 'parallax drift of the block' },
+  turnAt:    { v: 1.62, min: .5, max: 4, step: .01, g: 'deck', h: 'screens of scroll: the card starts turning over (after the text has left)' },
+  turnLen:   { v: 1.1, min: .1, max: 3, step: .01, g: 'deck', h: 'screens the turnover takes (fast, then slow motion)' },
+  turnLag:   { v: .04, min: 0, max: .1, step: .001, g: 'deck', h: 'screens each deck card trails the one in front' },
+  turnSpin:  { v: -360, min: -720, max: 360, step: 10, g: 'deck', h: 'deg the deck spins on its face (3DStackMotion twists ~ -220)' },
+  turnLift:  { v: 240, min: 0, max: 600, g: 'deck', h: 'px the deck swings toward you mid-turn' },
+  ringW:     { v: .6, min: .3, max: .9, g: 'deck', h: 'front card width, share of the screen' },
+  ringR:     { v: 1.8, min: 1, max: 4, step: .05, g: 'deck', h: 'ring radius, in front-card widths' },
+  ringTilt:  { v: 9, min: 0, max: 30, step: .5, g: 'deck', h: 'deg we look down on the ring (far cards peek over the top)' },
+  spinAt:    { v: 2.4, min: 1, max: 5, step: .01, g: 'deck', h: 'screens of scroll: the ring starts turning (cards still floating in)' },
+  spinStart: { v: .2, min: 0, max: 1, step: .01, g: 'deck', h: 'its starting speed, share of the cruise' },
+  ringSpin:  { v: 40, min: 10, max: 300, step: 5, g: 'deck', h: 's for one slow turn on its own' },
+  ringDrag:  { v: .22, min: .05, max: 1, step: .01, g: 'deck', h: 'deg the ring turns per px of sideways swipe' },
+  fanHold:   { v: 1, min: 0, max: 4, step: .05, g: 'deck', h: 'screens the ring stays before the page moves on' },
   weightFrom:{ v: .4, min: 0, max: 1.5, step: .01, g: 'about fold', h: 'screens of scroll: the card starts weighing on the field' },
   weightTo:  { v: .58, min: 0, max: 1.5, step: .01, g: 'about fold' },
   weightAmp: { v: .7, min: 0, max: 2, g: 'about fold', h: 'height of the wide rings around the card' },
@@ -147,11 +163,38 @@ const LINES = [...document.querySelectorAll('.al')].map((el, i) => {
 // ---------- layout ----------
 const fig = $('fig'), img = $('doctor'), card = $('card'), port = $('port'), clipEl = $('clip'), cardbg = $('cardbg');
 const LANES = [...document.querySelectorAll('#mq .lane')];
+// ---------- Fold 3 deck: ten condition cards (draft lines from the original site; art = placeholder until the curators' images) ----------
+const CONDS = [
+  ['Depression & Anxiety', 'Low mood, worry, panic and phobias.'],
+  ['Addiction', 'Alcohol, tobacco and drug dependence: de-addiction care.'],
+  ['Sleep', 'Insomnia and sleep problems.'],
+  ['Headaches & Migraines', 'Chronic headaches, migraines, tension and cluster headaches.'],
+  ['Memory & Dementia', "Alzheimer's, memory loss and late-life care."],
+  ['Schizophrenia', 'Hallucinations, delusions, disordered thinking.'],
+  ['OCD', 'Intrusive thoughts and compulsions.'],
+  ['Children & Teens', 'ADHD, autism, behaviour and learning.'],
+  ['Epilepsy', 'Seizure disorders and long-term care.'],
+  ['Sexual Health', 'Confidential care for sexual concerns.'],
+];
+const deckLay = $('deckLay');
+const DECK = CONDS.map(([tt, tx], i) => {
+  const el = document.createElement('div'); el.className = 'dk';
+  el.innerHTML = `<i class="fc dk-f"><span class="art"></span><span class="tt">${tt}</span><span class="no">${String(i + 1).padStart(2, '0')}</span><span class="tx">${tx}</span><span class="gl"></span><span class="gr"></span></i>`
+    + `<i class="fc dk-b"><span class="bf"></span><span class="ring"></span><svg class="lg"></svg><span class="bw">MIND &amp; BEHAVIOUR</span><span class="gl"></span><span class="gr"></span></i>`;
+  deckLay.append(el);
+  return { el, f: el.querySelector('.dk-f') };
+}).reverse();                 // DECK[0] = the card on top (it is the ID card's back)
+DECK.forEach((d, i) => d.el.style.zIndex = 100 - i);
+function deckBacks() {        // the dither logo on every card back, monochrome ice
+  if (!LG.D) return; const D = LG.D, s = 10;
+  const svg = `<svg viewBox="${-s} ${-s} ${(D.cols + 1) * s} ${(D.rows + 1) * s}">` + D.dots.map(d => `<circle cx="${d[0] * s}" cy="${d[1] * s}" r="${(d[2] * s * .5).toFixed(2)}"/>`).join('') + '</svg>';
+  deckLay.querySelectorAll('svg.lg').forEach(el => el.outerHTML = svg);
+}
 const aboutLay = $('aboutLay'), ablock = $('ablock');
 const nGrainM = $('ngrainM'); let nGrainK = -1;
 const pfoil = $('pfoil'), pgloss = $('pgloss'), cardStage = $('cardStage'), hud = $('hud'), gloss = $('gloss'), grainL = $('grainL'), skin = $('skin'), skinIn = $('skinIn'), holo = $('holo');
 const nameLay = $('nameLay'), plate = $('plate'), about = $('about'), cue = $('cue');
-let T = {}, FR = {}, PL = {}, NM = {}, COL = {}, aboutTop = 0, unstickAt = 1e9;
+let FAN = {}, T = {}, FR = {}, PL = {}, NM = {}, COL = {}, aboutTop = 0, unstickAt = 1e9;
 function layout() {
   W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
   const r = document.documentElement.style;
@@ -190,7 +233,11 @@ function layout() {
     const widest = Math.max(...heads.map(L => { const ws = [...L.el.querySelectorAll('.w')]; return ws.reduce((a, w) => a + w.offsetWidth, 0) + (ws.length - 1) * 25; }));
     const hf = Math.min(80, 100 * COL.w / widest * .98); heads.forEach(L => L.el.style.fontSize = hf + 'px');
   }
-  about.style.height = ((P.aboutExit + .4) * H) + 'px';          // scroll length for the fold; the card lets go .4 screens after the text leaves
+  // scroll length: About + the turnover + the fan + its hold; the deck lets go after that
+  const fanEnd = P.turnAt + P.turnLen + (DECK.length - 1) * P.turnLag;
+  about.style.height = ((fanEnd + P.fanHold) * H) + 'px';
+  for (const d of DECK) { Object.assign(d.el.style, { left: FR.l + 'px', top: FR.t + 'px', width: FR.w + 'px', height: FR.h + 'px' }); d.el.querySelectorAll('.gr').forEach(g => g.style.backgroundImage = GRAIN_URL); }
+  const cw = W * P.ringW; FAN = { x: W / 2, y: H * .52, s: cw / FR.w, R: cw * P.ringR, step: 360 / DECK.length };
   aboutTop = about.offsetTop;
   unstickAt = aboutTop + about.offsetHeight - H;
   COL.cx = COL.l + COL.w / 2; COL.cy = COL.t + ablock.offsetHeight / 2;
@@ -206,7 +253,7 @@ let loadP = 0, rest = 0, lavaIn = 0;
 // the dither logo (v2): logo-dots.json drawn into the field's own cells while it loads; dissolves in Bayer order on enter
 const BAY4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
 const LG = { D: null, lc: null, col: null, cols: 0, rows: 0, out: 0, fade: 0 };
-fetch('logo-dots.json').then(r => r.json()).then(D => { LG.D = D; sampleLogo(); }).catch(() => {});
+fetch('logo-dots.json').then(r => r.json()).then(D => { LG.D = D; sampleLogo(); deckBacks(); }).catch(() => {});
 function sampleLogo() {
   const D = LG.D; if (!D) return;
   const st = P.grid, ox = (W % st) / 2, cols = Math.ceil(W / st) + 1, rows = Math.ceil(H / st) + 2;
@@ -348,11 +395,11 @@ void main(){
   vec2 p = v * R; vec4 d = dots(p);
   o = d.a < 0. ? photo(p) : d;
 }`;
-let G = null, shineO = 0;
+let G = null, shineO = 0, GRAIN_URL = '';
 // matte grain for the card: one 160px noise tile made once (cheap; no live SVG filter on a full-screen layer)
 { const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d'), d = x.createImageData(160, 160);
   for (let i = 0; i < d.data.length; i += 4) { const v = 96 + Math.random() * 64 | 0; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
-  x.putImageData(d, 0, 0); const u = `url(${c.toDataURL()})`; document.getElementById('grainL').style.backgroundImage = u; document.getElementById('pgrain').style.backgroundImage = u; }
+  x.putImageData(d, 0, 0); const u = `url(${c.toDataURL()})`; document.getElementById('grainL').style.backgroundImage = u; document.getElementById('pgrain').style.backgroundImage = u; GRAIN_URL = u; }
 function glInit() {
   if (!gl) { fig.classList.add('noGL'); return; }
   const mk = (ty, src) => { const s = gl.createShader(ty); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
@@ -441,9 +488,24 @@ addEventListener('pointerup', () => { drag = null; }); addEventListener('pointer
 addEventListener('deviceorientation', e => { if (e.gamma == null) return; gyro = { x: clamp(e.gamma / 25, -1, 1), y: clamp((e.beta - 50) / 25, -1, 1) }; });
 
 // ---------- every frame ----------
-let nextIdle = 0, readyAt = null; const t0 = performance.now() / 1000;
+let nextIdle = 0, readyAt = null, DECKC = null;
+// the ring: turns slowly on its own; a sideways swipe turns it and snaps the nearest card to the front
+const RING = { rot: 0, sc: 0, doneAt: 9, live: false, drag: null, last: -1e9, snap: null }; let lastNow = performance.now() / 1000;
+addEventListener('pointerdown', e => { if (!RING.live || e.target.closest('.sheet,.menu,.lp,.lp-btn')) return; RING.drag = { x: e.clientX, y: e.clientY, r: RING.rot, on: false }; RING.snap?.kill(); });
+addEventListener('pointermove', e => {
+  const d = RING.drag; if (!d) return;
+  const dx = e.clientX - d.x, dy = e.clientY - d.y;
+  if (!d.on && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) d.on = true;
+  if (d.on) { RING.rot = d.r - dx * P.ringDrag; RING.last = performance.now() / 1000; }
+}, { passive: true });
+const ringUp = () => { const d = RING.drag; RING.drag = null; if (!d?.on) return; const st = 360 / DECK.length;
+  RING.snap = gsap.to(RING, { rot: Math.round(RING.rot / st) * st, duration: .9, ease: 'power3.out' }); RING.last = performance.now() / 1000; };
+addEventListener('pointerup', ringUp); addEventListener('pointercancel', ringUp); const t0 = performance.now() / 1000;
 gsap.ticker.add(() => {
-  const now = performance.now() / 1000, t = now - t0;
+  const now = performance.now() / 1000, t = now - t0, dt = Math.min(.1, now - lastNow); lastNow = now;
+  // the ring starts turning while the cards are still floating in (spinAt), slowly, and speeds up to its cruise as it completes
+  if (RING.sc >= P.spinAt && !RING.drag && !RING.snap?.isActive() && now - RING.last > 2 && !reduced)
+    RING.rot += dt * 360 / P.ringSpin * mix(P.spinStart, 1, smooth(P.spinAt, RING.doneAt + .25, RING.sc));
   if (!entered) {
     const tp = clamp(t / P.minLoad), ep = tp < .5 ? 2 * tp * tp : 1 - Math.pow(-2 * tp + 2, 2) / 2;
     if (ready && readyAt === null) readyAt = now;
@@ -506,6 +568,46 @@ gsap.ticker.add(() => {
   fig.style.transform = `translate3d(calc(-50% + ${f2((FR.cx - W / 2) * k)}px),${f2((FR.bot - H) * k)}px,0) scale(${mix(1, FR.k, k).toFixed(4)})`;
   nameLay.style.transformOrigin = `${f2(mix(W / 2, PL.cx, k))}px ${f2(mix(NM.top, PL.cy, k))}px`;
   nameLay.style.transform = `perspective(1100px) translate3d(${f2(-cam.x * P.parX * .6)}px,${f2(-cam.y * P.parY * .6 - u - bob2)}px,${f2(P.depth * .75 * k)}px) rotateY(${(k * P.cardRot * .45 + cam.x * P.parRot * .6).toFixed(3)}deg)`;
+  // ---------- the turnover (scrubbed): a flick, then slow motion; the ID card shows it is a deck; then the magician's fan ----------
+  const scT = s / H, n = DECK.length, fcx = FR.l + FR.w / 2, fcy = FR.t + FR.h / 2;
+  const cx0 = cam.x * P.parX * .7, cy0 = cam.y * P.parY * .7 - u - bob, ry0 = P.cardRot + cam.x * P.parRot, rx0 = 2.5 - cam.y * P.parRot * .6;
+  // one throw: every card flies from its place in the stack straight to its place on the ring, trailing the one before it
+  // (3DStackMotion's trail), twisting on the way; fast flick, then slow motion as it floats into the ring
+  const fanDoneAt = P.turnAt + P.turnLen + (n - 1) * P.turnLag;
+  const pose = (i) => {
+    const qa = clamp((scT - P.turnAt - i * P.turnLag) / P.turnLen), ea = turnE(qa), sw = Math.sin(Math.PI * ea);
+    // start: in the stack behind the ID card (the top card is the ID card itself; the rest have their backs to you)
+    const ryS = i === 0 ? ry0 : ry0 + 180, zS = -P.depth - i * 5;
+    // end: its place on the ring (we stand outside it; its centre is away from us)
+    const th = ((i * FAN.step - RING.rot) % 360 + 540) % 360 - 180, tr = th * Math.PI / 180, tl = P.ringTilt * Math.PI / 180, back = FAN.R * (1 - Math.cos(tr));
+    const front = 1 - smooth(0, FAN.step * .9, Math.abs(th));
+    const ex = FAN.x + FAN.R * Math.sin(tr) - fcx + cx0 * .5, ey = FAN.y - back * Math.sin(tl) - fcy + cy0 * .5 - front * 6 * (1 - Math.cos(t * 2.094)) / 2 * ea, ez = -back * Math.cos(tl);
+    // turn: the top card flips right over (back, then its face); the others turn the short way from their backs
+    const th0 = ((i * FAN.step) % 360 + 540) % 360 - 180, base = i === 0 ? 360 : (th0 < 0 ? th0 + 360 : th0), ryE = base - RING.rot;   // continuous while the ring turns
+    const x = mix(cx0, ex, ea), y = mix(cy0, ey, ea) - sw * H * .07, z = mix(zS, ez, ea) + sw * P.turnLift * (1 - i / (n * 1.6));
+    const rz = P.turnSpin * ea, ry = mix(ryS, ryE, ea) + cam.x * P.parRot * (.6 + .4 * (1 - ea)), rx = mix(rx0, -P.ringTilt * .5, ea) - sw * 16 - cam.y * P.parRot * .5;
+    const sc = mix(1, FAN.s, ea);
+    return { qa, qb: qa, z, ry, css: `perspective(1100px) translate3d(${f2(x)}px,${f2(y)}px,${f2(z)}px) rotateZ(${rz.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg) scale(${sc.toFixed(4)})`, x, y };
+  };
+  const p0 = pose(0);
+  if (p0.qa > 0) {            // the real ID card (photo + skin) rides the top card's pose until it has turned away (backface hidden)
+    port.style.transformOrigin = cardStage.style.transformOrigin = `${f2(fcx)}px ${f2(fcy)}px`;
+    port.style.transform = cardStage.style.transform = p0.css;
+    const gone = p0.ry > 180 ? 'hidden' : '';                 // past half a turn the top card (deck) carries on alone
+    if (port.style.visibility !== gone) port.style.visibility = cardStage.style.visibility = gone;
+    nameLay.style.opacity = (1 - smooth(0, .22, p0.qa)).toFixed(3);
+  } else { nameLay.style.opacity = ''; if (port.style.visibility) port.style.visibility = cardStage.style.visibility = ''; }
+  const fanOn = p0.qa > 0;
+  RING.live = scT >= fanDoneAt; RING.sc = scT; RING.doneAt = fanDoneAt;
+  if (scT < P.spinAt && !RING.drag) { const st = 360 / n, home = Math.round(RING.rot / 360) * 360; RING.rot += (home - RING.rot) * .06; }   // scrolled back above: eases home (no jump) so the throw replays the same
+  DECK.forEach((d, i) => {
+    if (!fanOn && k < .98) { if (d.el.style.opacity !== '0') d.el.style.opacity = 0; return; }   // once the card has landed the deck sits behind it
+    const pz = i === 0 ? p0 : pose(i);
+    d.el.style.opacity = 1; d.el.style.transform = pz.css;
+    d.el.style.zIndex = pz.qa > 0 ? 1000 + Math.round(pz.z) : 100 - i;   // nearer cards on top once thrown
+  });
+  deckLay.style.setProperty('--gx', f2(40 + cam.x * 40) + '%'); deckLay.style.setProperty('--gy', f2(25 + cam.y * 30) + '%');
+  DECKC = fanOn ? { x: fcx + p0.x, y: fcy + p0.y } : null;
   nameEl.style.transform = `translate3d(${f2(NM.dx * k)}px,${f2(NM.ny * k)}px,0) scale(${mix(1, NM.ns, k).toFixed(4)})`;
   subEl.style.transform = `translate3d(${f2(NM.dx * k)}px,${f2(NM.sy * k)}px,0) scale(${mix(1, NM.ss, k).toFixed(4)})`;
   plate.style.opacity = smooth(.35, 1, k).toFixed(3);
@@ -522,7 +624,7 @@ gsap.ticker.add(() => {
   // the field's lava zone follows him: round the standing figure, then round the card
   const fold = smooth(aboutTop - H * .7, aboutTop - H * .05, s);
   const Z = { cx: mix(W / 2, FR.cx, k), cy: mix(H * .6, FR.t + FR.h / 2, k) - u, rx: mix(W * .42, FR.w * .78, k), ry: mix(H * .36, FR.h * .66, k), k: lavaIn * (1 - .35 * fold),
-    wt: smooth(P.weightFrom, Math.max(P.weightFrom + .01, P.weightTo), s / H), wx: FR.cx, wy: FR.t + FR.h / 2 - u - bob, whw: FR.w / 2, whh: FR.h / 2 };
+    wt: smooth(P.weightFrom, Math.max(P.weightFrom + .01, P.weightTo), s / H), wx: DECKC ? DECKC.x : FR.cx, wy: DECKC ? DECKC.y : FR.t + FR.h / 2 - u - bob, whw: FR.w / 2, whh: FR.h / 2 };
   // the photo's dots sit on the field's grid (only matters while it pixelates in, at the top)
   if (REV.lvl < STEPS) { const R = fig.getBoundingClientRect(), st = P.grid, fsy = s * P.fieldPar; gridOff = [(W % st) / 2 - R.left, -(fsy % st) - R.top]; }
 
