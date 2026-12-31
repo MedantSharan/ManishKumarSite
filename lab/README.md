@@ -69,36 +69,78 @@ The ⚙ panel has every number, and a live scroll readout (bottom-left) so the c
 - **Tactile controls in the flow.** Nothing is stuck frontmost except the nav.
 - Clean, serene, with a "wow". Normal people from Bihar use it on phones: plain words, not narrative-heavy.
 
-## Next: the plan for About → "What we treat" (agreed 2026-12-31, not built yet)
-Fold order: **1 hero** (done) → **2 About / trust** → **3 What we treat** → **4 Clinic gallery**.
+## Fold 2 and the start of Fold 3, as built (2026-12-31, v4)
+Fold order: **1 hero** (done) → **2 About / trust** (done) → **3 What we treat** (ring built; art, sheets and copy open) → **4 Clinic gallery** (not started).
 
-### Fold 2: About lines (trust lives here)
-1. The ID card stays stuck on the left. Lines arrive one by one on scroll: "Calm," then, about **0.05 screens** later, "private care", and so on.
-2. Each line enters with the **same masked rise as the title** (letters rise from their masks, 2.65 s `power3.out`, 0.03 s stagger). Then it **fills letter by letter**, grey to navy, slowly and eased. The fill stays.
-3. Content: the trust points go here: **25+ years**, **CIP** (exact wording from the curators; never invented), and more to be added. Placeholders until then.
-4. The text block is **foreshortened like the card, but mirrored**: the card's right edge goes back, the text's left edge goes back, so the two turn inward toward each other like an open book.
-5. Parallax on scroll stays, as everywhere.
+Every number below is a ⚙ panel param, **in screens of scroll** (1 screen = one viewport height), and the HUD (bottom-left) shows the live scroll position, so "at 1.65 screens do X" maps directly onto a param.
 
-### Transition: the card turns over and is a deck
-6. The text **leaves with its entry reversed**: letters sink into their masks, last line first.
-7. In the place where the text was, the ID card **turns over with 3DStackMotion's twist**. Reference: Codrops `3DStackMotion`, effect 1. The stack spins on Z (to about −220°) and turns −30° on Y while it travels through depth; the cards follow with a 0.005 s stagger, scrubbed over about 1.5 screens. As it turns, it shows it was a deck. **This moment is defining. It must be this.**
-8. The deck **fans out like a magician's fan**: the cards pivot from a bottom corner into an arc, one after another, nicely timed. It is not the 3D carousel.
+### Fold 2: About lines (trust)
+- **Content:** "Calm," / "private care" / "for the mind." (teal), then four trust lines, all taken from the old site's own pages:
+  - "25+ years in Patna."
+  - "MD Psychiatry, CIP Ranchi."
+  - "Senior Consultant, Paras HMRI."
+  - "Psychologist, lab and pharmacy, under one roof."
 
-### Fold 3: What we treat
-9. Every card has **the same skin as the ID card**: matte palette foil, grain, layered shadow, float.
-10. Each card holds one condition: a picture in one consistent dither style (abstract symbols drawn in the field's dots, or images the curators make in that style with Nano Banana / Gemini and hand over), plus a **small title and a short line of text on top**.
-11. The cards keep **moving slowly on their own** (never static).
-12. Lightweight: a handful of cards moved only with CSS 3D transforms, scrubbed on Lenis. No new WebGL; the photo card keeps its shader on the front, and its back is a plain CSS face.
+  Note that the old site says both "25+ years" and "over two decades": confirm with the clinic.
+- **Entry:** each line is a paused GSAP timeline (letters rise from roomy masks, then the letter-by-letter opacity fill), **scrubbed by scroll** with `tl.progress()`.
+  - It is never autoplayed, so it runs fast when you scroll fast and backwards when you scroll back.
+  - Timing: first line at `aboutAt .72`, each next line `aboutGap .05` later, entry length `aboutIn .16`.
+- **Hold and exit:** each line holds at least `aboutHold .15`, then leaves with the entry reversed (`aboutOut .12`), last line first, finishing by `aboutExit 1.35`.
+- **Shape:** the block is foreshortened like the card but mirrored (the card's right edge goes back, the text's left edge goes back), so the two turn inward like an open book. Parallax `aboutPar .08`.
+- **Readability:** the body lines are 700 weight with a paper-coloured halo (text-shadow), so the dots don't eat them.
+- **Before the preloader:** the block is `visibility:hidden` until JS has set its start state, so no text shows early.
 
-### Fold 4: Clinic gallery
-13. Codrops `3DCarousel`: rings of cards turning as you scroll (`rotateY(angle) translateZ(radius)`, scrubbed `sine.inOut`, drag to spin, spreads with speed). Rings stack down the page; cards are the same within a ring and different across rings (to confirm).
+### The turnover: the card is a deck, thrown into a ring
+- **Start:** at `turnAt 1.62` the ID card turns over (ease `turn`, a fast flick then a slow-motion glide, over `turnLen 1.1`). Its back is a navy foil with the ice dither logo and "MIND & BEHAVIOUR".
+- **The deck was always there.** Ten cards sit stacked *behind* the ID card from the start, backs to the viewer, hidden by it, so as the card turns they are already there: nothing spawns.
+- **The throw** (3DStackMotion's trail): the cards leave one after another (`turnLag .04`) with a spin (`turnSpin -360`) and a lift (`turnLift 240`), and float straight into a ring, as if the deck were thrown.
+- **The ring (3DCarousel), seen from outside:**
+  - its centre is away from us, so we see one cross-section of a circular fan
+  - width `ringW .6`, radius `ringR 1.8` card widths, tilt `ringTilt 9°`
+  - the front card bobs gently
+- **Spin:** it starts turning slowly at `spinAt 2.4` (`spinStart .2` of full speed), then accelerates to a cruise of one turn per `ringSpin 40` s. Scrolling back above 2.4 eases the ring home.
+- **Browsing:** swipe **sideways** (`ringDrag .22`), and it snaps to the nearest card (0.9 s `power3.out`). Swiping *up* will lead to the gallery (fold 4).
+- **Hand-off:** the real ID-card layers follow card 0's pose, with backfaces hidden and the layers hidden past 180°, so the photo never shows through the back.
+- **Pinning:** the fold stays pinned for `fanHold 1` screen after the ring has formed.
+- **Cards:** same skin family as the ID card.
+  - Front: ice holo, number, title, one line, placeholder art.
+  - Back: navy foil + logo.
+  - Ten draft conditions drawn from the old site's services wording: Depression & Anxiety, Addiction, Sleep, Headaches & Migraines, Memory & Dementia, Schizophrenia, OCD, Children & Teens, Epilepsy, Sexual Health. **These are drafts for the curators to sign off.**
 
-### Open questions for the curators
-- **A.** Gallery rings: is "same within a ring, different across rings" meant for the gallery, or for the treat cards?
-- **B.** Browsing the fan: scroll brings cards forward one by one; or tap lifts a card and opens its sheet; or both.
-- **C.** How many conditions, which sets the deck size, and the list from the clinic.
-- **D.** Where the fan settles: in the text's column, or moving to the centre.
-- **E.** The exact trust lines, including CIP (the Central Institute of Psychiatry, Ranchi?).
+### References used (open these, copy their numbers)
+- Codrops **3DStackMotion**, effect 1: the twist and trail (rotationZ ≈ −220, rotationY −30, z travel, stagger .005, scrub ≈ 1.5 screens).
+- Codrops **3DCarousel**: `rotateY(angle) translateZ(radius)`, scrubbed `sine.inOut`, drag spin. Also the base for fold 4.
+- Uiverse "Holographic ticket" by dexter-st (MIT; credit kept in `hero4.html`); simeydotme/pokemon-cards-css for the glare.
+
+### Open
+1. **Card art:** one consistent dither style; the curators will make the images (Nano Banana / Gemini) and hand them over.
+2. **Card sheets:** what a tap on a card opens (its detail sheet).
+3. **Copy:** final condition list and lines; confirm "25+ years".
+4. **Fold 4, clinic gallery:** a 3DCarousel ring, one ring, every card different, reached by scrolling up out of the treat ring.
+5. **Where the ring settles** (open question D): judge once the art is in.
+6. **Desktop layout** (everything so far is phone-first).
+
+## Lessons for whoever picks this up next
+**How the curators direct**
+- **Quick fix** means: change just that, now, and reply briefly. **Discuss** means: say back what you understood and wait.
+- They speak in **screens of scroll** and read the HUD, so keep it on and expose new boundaries as params.
+- **Sketches are specs:** read every stroke. When the words and the sketch disagree, ask.
+- **Edit `hero4.*` in place;** git keeps the history.
+
+**Their taste on this site**
+- **All motion that follows scroll is scrubbed.** Only idle life (float, drift, ripples, ring cruise) runs on time.
+- **Big moves:** a fast flick, then a slow-motion glide.
+- **Continuity:** things exist before they're revealed (the deck behind the card), and one object becomes the next.
+- **Texture comes with the change:** grain, gloss and foil crossfade in with the card, never before.
+- **The palette is fixed.** If unsure, go monochrome in the field's own colour. The preloader logo is exactly that: dots the same colour as the field, only their size draws the shape, sitting still at the ripple's epicentre, with no pulse and no extra colour.
+- **Matte card, calm glossy plate.** Glare is a soft hot spot following the tilt; sliding stripes read as artificial, strong foil as "disco".
+- **Keep what they liked** when fixing something else (v2's camera and logo were lost once and missed).
+
+**Pitfalls in this code**
+- **Hide text until its start state is set,** or it flashes before the preloader.
+- **3D layers:** check `z-index` and `perspective` per stage and set `backface-visibility`. The deck layer sits under the card but above the field because of DOM order.
+- **No `//` comments inside one-line loops** (it once swallowed code). Run `node tools/check.mjs <url>` (in IdeaVault) after every change, for JS errors only. The curators do the visual checks.
+- **Blend modes:** never fade a plain copy against a `difference` copy unevenly (it turned green). Ramp the tint instead.
 
 ## Done from the 2026-12-31 plan (now in v4)
 1. **Hero polish.** Lava zone around the doctor: thicker liquid, so ripples slow and stretch there; denser dots; a glow in lighter palette shades, leaf and yellow.
