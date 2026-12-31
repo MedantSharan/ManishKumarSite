@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f1f0eb">
+<title>Lab · hero + preloader · Mind and Behaviour Clinic</title>
+<link rel="preconnect" href="https://api.fontshare.com">
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&f[]=satoshi@400,500,700&f[]=cabinet-grotesk@700,800&f[]=general-sans@500,600&display=swap">
+<link rel="preload" as="image" href="../assets/img/hero/doctor_front_ai_nobg.webp">
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--ui),system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+  body.loading{overflow:hidden}
+  button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+
+  #bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+
+  /* header: logo top-left, dot menu top-right */
+  header{position:fixed;left:0;right:0;top:0;z-index:40;display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;pointer-events:none}
+  header > *{pointer-events:auto}
+  .mark{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--ink)}
+  .mark svg{height:36px;width:auto;overflow:visible}
+  .mark span{font:600 12px/1.15 var(--ui);letter-spacing:.01em;opacity:0;transform:translateY(4px);transition:.6s .5s}
+  .mark svg circle{transition:transform .9s cubic-bezier(.2,.8,.2,1),opacity .5s;transform-box:fill-box;transform-origin:center}
+  .pre .mark svg circle{opacity:0}
+  .menu{width:44px;height:44px;border:0;background:none;display:grid;place-items:center;cursor:pointer;padding:0}
+  .menu svg{width:22px;height:22px;overflow:visible}
+  .menu circle{fill:var(--ink);transition:transform .5s cubic-bezier(.3,1.6,.5,1),opacity .3s;transform-box:fill-box;transform-origin:center}
+  .pre .menu circle{transform:scale(0);opacity:0}
+  .shown .mark span{opacity:1;transform:none}
+
+  /* hero: three layers */
+  .hero{position:relative;z-index:1;height:100vh;height:100svh;min-height:560px;overflow:hidden}
+  .back{position:absolute;left:0;right:0;top:calc(var(--backTop) * 1svh);text-align:center;font-family:var(--backF);font-weight:700;line-height:.86;
+    letter-spacing:-.025em;text-transform:uppercase;color:var(--backC);white-space:nowrap;z-index:1}
+  .back div{display:block}
+  .doctor{position:absolute;left:50%;bottom:calc(var(--imgBottom) * 1svh);height:calc(var(--imgH) * 1svh);width:auto;max-width:none;transform:translateX(-50%);z-index:2;opacity:0;will-change:opacity,filter;pointer-events:none;user-select:none}
+  .hero.bgphoto .doctor{left:0;right:0;width:100%;height:100%;bottom:0;transform:none;object-fit:cover;object-position:50% 20%}
+  .hero.bgphoto .back{z-index:3;mix-blend-mode:var(--blend)}
+  .hero.bgphoto::after{content:"";position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,transparent 45%,color-mix(in srgb,var(--bg) 92%,transparent) 88%);pointer-events:none;opacity:var(--veil)}
+  #fx{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+  .front{position:absolute;left:0;right:0;top:calc(var(--frontTop) * 1svh);text-align:center;z-index:4;font-family:var(--frontF);font-weight:600;line-height:.95;letter-spacing:-.02em;color:var(--frontC);white-space:nowrap}
+  .front.as-dots{color:transparent}
+  .sub{position:absolute;left:0;right:0;top:calc(var(--frontTop) * 1svh + var(--frontPx) * 1.08px);text-align:center;z-index:4;font:500 13px var(--ui);letter-spacing:.04em;color:var(--ink);opacity:.85}
+
+  /* who / where / what / when */
+  .ask{position:absolute;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:5;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .ask button{height:48px;border-radius:999px;border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);background:color-mix(in srgb,var(--bg) 82%,transparent);
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font:600 14px var(--ui);letter-spacing:.01em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;
+    opacity:0;transform:translateY(14px);transition:opacity .6s,transform .7s cubic-bezier(.2,.8,.2,1),background .2s}
+  .ask button i{width:6px;height:6px;border-radius:50%;background:var(--mid)}
+  .ask button:active{background:color-mix(in srgb,var(--mid) 18%,var(--bg))}
+  .shown .ask button{opacity:1;transform:none}
+
+  /* dither text: blurred → fades → dots grow and merge → full colour (driven from hero.js) */
+  .dt{--r:0px;-webkit-mask-image:radial-gradient(circle,#000 var(--r),transparent calc(var(--r) + .7px));mask-image:radial-gradient(circle,#000 var(--r),transparent calc(var(--r) + .7px));
+    -webkit-mask-size:var(--cell) var(--cell);mask-size:var(--cell) var(--cell);opacity:0}
+  .dt.done{-webkit-mask-image:none;mask-image:none}
+
+  /* bottom sheets */
+  .scrim{position:fixed;inset:0;z-index:60;background:color-mix(in srgb,var(--dark) 30%,transparent);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .35s}
+  .scrim.on{opacity:1;pointer-events:auto}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:61;max-height:78svh;overflow:auto;background:var(--bg);border-radius:22px 22px 0 0;
+    padding:10px 20px calc(22px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .5s cubic-bezier(.2,.9,.2,1);box-shadow:0 -12px 40px #0002;touch-action:pan-y}
+  .sheet.on{transform:none}
+  .sheet .grab{width:42px;height:5px;border-radius:9px;background:color-mix(in srgb,var(--ink) 20%,transparent);margin:2px auto 14px}
+  .sheet .eyebrow{font:600 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--mid)}
+  .sheet h3{margin:6px 0 10px;font:600 28px/1.05 var(--frontF);letter-spacing:-.01em}
+  .sheet p,.sheet li{font-size:15.5px;line-height:1.5;margin:0 0 6px}
+  .sheet ul{margin:0 0 6px;padding:0;list-style:none}
+  .sheet li{display:flex;gap:10px;align-items:baseline}
+  .sheet li::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--mid);transform:translateY(-2px)}
+  .sheet .acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .sheet .acts a{flex:1;min-width:130px;text-align:center;padding:14px 12px;border-radius:999px;text-decoration:none;font:600 15px var(--ui);background:var(--dark);color:#fff}
+  .sheet .acts a.alt{background:none;color:var(--ink);border:1px solid color-mix(in srgb,var(--ink) 25%,transparent)}
+  .sheet .note{font-size:12px;opacity:.6;margin-top:8px}
+
+  /* placeholder next fold */
+  .next{position:relative;z-index:1;min-height:80svh;display:grid;place-content:center;text-align:center;padding:40px 24px;background:color-mix(in srgb,var(--bg) 70%,transparent)}
+  .next small{font:600 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--mid)}
+  .next h2{font:600 30px/1.1 var(--frontF);margin:8px 0}
+  .next p{opacity:.6;margin:0}
+</style>
+</head>
+<body class="loading pre">
+  <canvas id="bg"></canvas>
+  <header>
+    <a class="mark" href="#" aria-label="Mind and Behaviour Clinic"><svg id="mark"></svg><span>Mind &amp; Behaviour<br>Clinic</span></a>
+    <button class="menu" aria-label="menu"><svg viewBox="0 0 22 22" id="menuDots"></svg></button>
+  </header>
+  <section class="hero" id="hero">
+    <div class="back" id="back"></div>
+    <img class="doctor" id="doctor" alt="Dr. Manish Kumar" decoding="async">
+    <canvas id="fx"></canvas>
+    <div class="front" id="front"></div>
+    <div class="sub" id="sub"></div>
+    <nav class="ask" id="ask">
+      <button data-sheet="who"><i></i>Who</button><button data-sheet="where"><i></i>Where</button><button data-sheet="what"><i></i>What</button><button data-sheet="when"><i></i>When</button>
+    </nav>
+  </section>
+  <section class="next"><small>next fold</small><h2>Yours to describe</h2><p>The hero hands over to this fold. Placeholder.</p></section>
+
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="sheetBody"></div></div>
+
+  <template id="t-who"><div class="eyebrow">Who</div><h3>Dr. Manish Kumar</h3>
+    <p>Consulting Psychiatrist with 25+ years of practice in Bihar.</p>
+    <ul><li>MBBS, PMCH Patna</li><li>MD Psychiatry and DPM, CIP Ranchi</li><li>Senior Consultant Psychiatrist, Paras HMRI Hospital</li></ul>
+    <div class="acts"><a href="../about.html">About the doctor</a></div></template>
+  <template id="t-where"><div class="eyebrow">Where</div><h3>Kankarbagh, Patna</h3>
+    <p>G53, People's Cooperative Colony, Kankarbagh, Patna 800020</p><p>Near Manju Sinha Smriti Park</p>
+    <div class="acts"><a href="https://www.google.com/maps/dir/?api=1&destination=25.601648264692034,85.15607968035522">Directions</a><a class="alt" href="tel:+918969669118">Call</a></div></template>
+  <template id="t-what"><div class="eyebrow">What</div><h3>How we can help</h3>
+    <ul><li>Adult &amp; adolescent psychiatry</li><li>De-addiction</li><li>Headache &amp; sleep</li><li>Memory &amp; dementia care</li><li>Epilepsy care</li><li>Confidential personal concerns</li></ul>
+    <div class="acts"><a href="../services.html">All services</a></div></template>
+  <template id="t-when"><div class="eyebrow">When</div><h3>Visit or consult online</h3>
+    <p>Clinic hours: <b>to be confirmed</b></p><p>Online: HealthPlix app, doctor code <b>HP1014</b></p>
+    <div class="acts"><a href="tel:+918969669118">Call to book</a><a class="alt" href="https://app.healthplix.com/">Book online</a></div>
+    <div class="note">Placeholder content. Facts to be confirmed with the clinic.</div></template>
+
+<script type="module" src="hero.js"></script>
+</body>
+</html>

@@ -26,3 +26,7 @@ Visit us at: [Your Domain Here]
 ---
 
 © 2024 Mind and Behaviour Clinic. All rights reserved.
+
+## Revamp (branch `revamp`)
+
+The new phone-first design is being built in [`lab/`](lab/README.md). The README there explains the approach, the files and what comes next.
