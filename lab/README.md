@@ -69,8 +69,36 @@ The ⚙ panel has every number, and a live scroll readout (bottom-left) so the c
 - **Tactile controls in the flow.** Nothing is stuck frontmost except the nav.
 - Clean, serene, with a "wow". Normal people from Bihar use it on phones: plain words, not narrative-heavy.
 
-## Next
-The text coming up (About) and the next fold, where most of the creativity should go. To be discussed.
+## Next: the plan for About → "What we treat" (agreed 2026-12-31, not built yet)
+Fold order: **1 hero** (done) → **2 About / trust** → **3 What we treat** → **4 Clinic gallery**.
+
+### Fold 2: About lines (trust lives here)
+1. The ID card stays stuck on the left. Lines arrive one by one on scroll: "Calm," then, about **0.05 screens** later, "private care", and so on.
+2. Each line enters with the **same masked rise as the title** (letters rise from their masks, 2.65 s `power3.out`, 0.03 s stagger). Then it **fills letter by letter**, grey to navy, slowly and eased. The fill stays.
+3. Content: the trust points go here: **25+ years**, **CIP** (exact wording from the curators; never invented), and more to be added. Placeholders until then.
+4. The text block is **foreshortened like the card, but mirrored**: the card's right edge goes back, the text's left edge goes back, so the two turn inward toward each other like an open book.
+5. Parallax on scroll stays, as everywhere.
+
+### Transition: the card turns over and is a deck
+6. The text **leaves with its entry reversed**: letters sink into their masks, last line first.
+7. In the place where the text was, the ID card **turns over with 3DStackMotion's twist**. Reference: Codrops `3DStackMotion`, effect 1. The stack spins on Z (to about −220°) and turns −30° on Y while it travels through depth; the cards follow with a 0.005 s stagger, scrubbed over about 1.5 screens. As it turns, it shows it was a deck. **This moment is defining. It must be this.**
+8. The deck **fans out like a magician's fan**: the cards pivot from a bottom corner into an arc, one after another, nicely timed. It is not the 3D carousel.
+
+### Fold 3: What we treat
+9. Every card has **the same skin as the ID card**: matte palette foil, grain, layered shadow, float.
+10. Each card holds one condition: a picture in one consistent dither style (abstract symbols drawn in the field's dots, or images the curators make in that style with Nano Banana / Gemini and hand over), plus a **small title and a short line of text on top**.
+11. The cards keep **moving slowly on their own** (never static).
+12. Lightweight: a handful of cards moved only with CSS 3D transforms, scrubbed on Lenis. No new WebGL; the photo card keeps its shader on the front, and its back is a plain CSS face.
+
+### Fold 4: Clinic gallery
+13. Codrops `3DCarousel`: rings of cards turning as you scroll (`rotateY(angle) translateZ(radius)`, scrubbed `sine.inOut`, drag to spin, spreads with speed). Rings stack down the page; cards are the same within a ring and different across rings (to confirm).
+
+### Open questions for the curators
+- **A.** Gallery rings: is "same within a ring, different across rings" meant for the gallery, or for the treat cards?
+- **B.** Browsing the fan: scroll brings cards forward one by one; or tap lifts a card and opens its sheet; or both.
+- **C.** How many conditions, which sets the deck size, and the list from the clinic.
+- **D.** Where the fan settles: in the text's column, or moving to the centre.
+- **E.** The exact trust lines, including CIP (the Central Institute of Psychiatry, Ranchi?).
 
 ## Done from the 2026-12-31 plan (now in v4)
 1. **Hero polish.** Lava zone around the doctor: thicker liquid, so ripples slow and stretch there; denser dots; a glow in lighter palette shades, leaf and yellow.
