@@ -26,7 +26,8 @@ const CSS = `
 .lp-toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9002;background:#0a4f59;color:#fff;padding:6px 12px;border-radius:5px;font:12px ui-monospace,monospace;opacity:0;transition:.2s;pointer-events:none}
 .lp-toast.on{opacity:1}`;
 
-export function panel(S, DEF, { title = 'tune', actions = {}, onChange = () => {} } = {}) {
+// groups: optional list of group names to show; the rest are decided and stay fixed in code (still settable by ?p=)
+export function panel(S, DEF, { title = 'tune', actions = {}, onChange = () => {}, groups = null } = {}) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   const btn = document.createElement('button'); btn.className = 'lp-btn'; btn.textContent = '⚙'; btn.title = 'tune';
   const box = document.createElement('div'); box.className = 'lp';
@@ -40,6 +41,7 @@ export function panel(S, DEF, { title = 'tune', actions = {}, onChange = () => {
   for (const [k, fn] of Object.entries(all)) { const b = document.createElement('button'); b.textContent = k; b.onclick = fn; box.querySelector('.acts').append(b); }
   const ctrls = box.querySelector('.ctrls'); let lastG = '';
   for (const [k, d] of Object.entries(S)) {
+    if (groups && !groups.includes(d.g)) continue;
     if (d.g !== lastG) { ctrls.insertAdjacentHTML('beforeend', `<div class="grp">${d.g}</div>`); lastG = d.g; }
     const l = document.createElement('label'); l.title = d.h || ''; l.innerHTML = `<span>${k}</span>`;
     let inp; const isNum = !d.opts && !d.type;

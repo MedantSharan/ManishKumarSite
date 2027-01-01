@@ -15,6 +15,7 @@ import { live, panel, clamp, mix, smooth, hex, tone3 } from './lab.js';
 
 const gsap = window.gsap; gsap.registerPlugin(window.CustomEase);
 CustomEase.create('chande', 'M0,0 C0.625,0.05 0,1 1,1');
+CustomEase.create('land', 'M0,0 C0.19,1 0.22,1 1,1');      // expo-style ease out (.19,1,.22,1): quick to leave, long slow settle
 // the turnover: a fast flick, then a long slow-motion glide that eases to rest
 CustomEase.create('turn', 'M0,0 C0.07,0.5 0.16,0.66 0.4,0.74 0.62,0.81 0.8,0.98 1,1');
 const turnE = gsap.parseEase('turn'), fanE = gsap.parseEase('power3.inOut');
@@ -60,6 +61,22 @@ const S = {
   ringSpin:  { v: 40, min: 10, max: 300, step: 5, g: 'deck', h: 's for one slow turn on its own' },
   ringDrag:  { v: .22, min: .05, max: 1, step: .01, g: 'deck', h: 'deg the ring turns per px of sideways swipe' },
   fanHold:   { v: 1, min: 0, max: 4, step: .05, g: 'deck', h: 'screens the ring stays before the page moves on' },
+  morphLen:  { v: 1.9, min: .6, max: 4, step: .05, g: 'landing', h: 's: dots appear → full-resolution photo (the whole morph)' },
+  zoomAt:    { v: .6, min: 0, max: .95, step: .01, g: 'landing', h: 'share of the morph when the zoom + titles start (they all land as it ends)' },
+  landLen:   { v: 1.8, min: .4, max: 4, step: .05, g: 'landing', h: 's the zoom + titles take (long slow settle; most of it lands with the photo)' },
+  photoFrom: { v: .85, min: .4, max: 1, step: .01, g: 'landing', h: 'his size before the zoom (share of full)' },
+  nameFrom:  { v: .8, min: .4, max: 1, step: .01, g: 'landing', h: 'name block size before the zoom (nearest layer: grows most)' },
+  backFrom:  { v: .92, min: .4, max: 1, step: .01, g: 'landing', h: 'back title size as it starts sliding down (farthest layer: grows least)' },
+  cardThick: { v: 7, min: 0, max: 20, step: .5, g: 'deck', h: 'px thickness of each card (edge slices between its faces)' },
+  artCell:   { v: 3.7, min: 1.2, max: 8, step: .1, g: 'card art', h: 'px between dots (smaller = higher resolution)' },
+  artBreath: { v: .5, min: 0, max: 1, g: 'card art', h: 'how much the dots swell and shrink as the wave passes' },
+  artPeriod: { v: 3, min: 1, max: 12, step: .1, g: 'card art', h: 's for one breath (one wave passing a dot)' },
+  artWave:   { v: 1.45, min: .2, max: 3, step: .05, g: 'card art', h: 'wave length, in card-art heights' },
+  artWarp:   { v: .35, min: 0, max: 2, step: .05, g: 'card art', h: 'noise bending the wave front (0 = straight lines)' },
+  artPhoto:  { v: .36, min: 0, max: 1, g: 'card art', h: 'how much of the photo shows under the dots' },
+  artInk:    { v: .45, min: 0, max: 1, g: 'card art', h: 'dot colour: 0 = the photo\'s own colour, 1 = navy' },
+  artGrade:  { v: .35, min: 0, max: 1, g: 'card art', h: 'pull the photo toward the palette (deep blue shadows, paper highlights)' },
+  artEdge:   { v: .05, min: 0, max: .3, g: 'card art', h: 'dots dissolve toward the window edge' },
   weightFrom:{ v: .4, min: 0, max: 1.5, step: .01, g: 'about fold', h: 'screens of scroll: the card starts weighing on the field' },
   weightTo:  { v: .58, min: 0, max: 1.5, step: .01, g: 'about fold' },
   weightAmp: { v: .7, min: 0, max: 2, g: 'about fold', h: 'height of the wide rings around the card' },
@@ -163,7 +180,9 @@ const LINES = [...document.querySelectorAll('.al')].map((el, i) => {
 // ---------- layout ----------
 const fig = $('fig'), img = $('doctor'), card = $('card'), port = $('port'), clipEl = $('clip'), cardbg = $('cardbg');
 const LANES = [...document.querySelectorAll('#mq .lane')];
-// ---------- Fold 3 deck: ten condition cards (draft lines from the original site; art = placeholder until the curators' images) ----------
+// ---------- Fold 3 deck: ten condition cards (lines from the original site, signed off 2027-01-01; art = the curators' images) ----------
+const ART = ['01-depression', '02-addiction', '03-sleep', '04-headache', '05-dementia', '06-schizophrenia', '07-ocd', '08-childadolescent', '09-epilepsy', '10-sexualhealth']
+  .map(n => `../assets/img/conditions/${n}.png`);
 const CONDS = [
   ['Depression & Anxiety', 'Low mood, worry, panic and phobias.'],
   ['Addiction', 'Alcohol, tobacco and drug dependence: de-addiction care.'],
@@ -179,10 +198,12 @@ const CONDS = [
 const deckLay = $('deckLay');
 const DECK = CONDS.map(([tt, tx], i) => {
   const el = document.createElement('div'); el.className = 'dk';
-  el.innerHTML = `<i class="fc dk-f"><span class="art"></span><span class="tt">${tt}</span><span class="no">${String(i + 1).padStart(2, '0')}</span><span class="tx">${tx}</span><span class="gl"></span><span class="gr"></span></i>`
+  el.innerHTML = `<i class="fc dk-f"><span class="art"></span><span class="tt">${tt}</span><span class="no">${String(i + 1).padStart(2, '0')}</span><span class="tx">${tx}</span><span class="gl"></span></i>`   // front grain: baked into the face background (CSS) + the art shader, no live blend layer
     + `<i class="fc dk-b"><span class="bf"></span><span class="ring"></span><svg class="lg"></svg><span class="bw">MIND &amp; BEHAVIOUR</span><span class="gl"></span><span class="gr"></span></i>`;
+  el.insertAdjacentHTML('afterbegin', '<b class="sl"></b>'.repeat(4));   // edge slices between the faces: the card's thickness (4 keeps it light)
   deckLay.append(el);
-  return { el, f: el.querySelector('.dk-f') };
+  const art = el.querySelector('.art'), cv = document.createElement('canvas'); art.append(cv);
+  return { el, f: el.querySelector('.dk-f'), b: el.querySelector('.dk-b'), sl: [...el.querySelectorAll('.sl')], art, cv, cx: cv.getContext('2d'), ci: i, face: false };
 }).reverse();                 // DECK[0] = the card on top (it is the ID card's back)
 DECK.forEach((d, i) => d.el.style.zIndex = 100 - i);
 function deckBacks() {        // the dither logo on every card back, monochrome ice
@@ -190,11 +211,98 @@ function deckBacks() {        // the dither logo on every card back, monochrome 
   const svg = `<svg viewBox="${-s} ${-s} ${(D.cols + 1) * s} ${(D.rows + 1) * s}">` + D.dots.map(d => `<circle cx="${d[0] * s}" cy="${d[1] * s}" r="${(d[2] * s * .5).toFixed(2)}"/>`).join('') + '</svg>';
   deckLay.querySelectorAll('svg.lg').forEach(el => el.outerHTML = svg);
 }
+// ---------- card art: the curators' images as a breathing, high-resolution dot screen ----------
+// One offscreen WebGL2 canvas draws every card that faces us, then copies into that card's own 2D canvas (one GL context for all ten).
+// Dots on a fine grid, sized by darkness. Breathing: a slow wave rolls across the image and the dots swell as it passes
+// and shrink behind it; slow noise bends the wave front so it never reads as straight lines. Each card has its own phase.
+// The photo shows faintly under the dots; toward the window edge the dots shrink away, so there is no hard border.
+const AFS = `#version 300 es
+precision highp float;
+uniform sampler2D T; uniform vec2 R, uS, uO; uniform float cell, t, br, under, ink, grade, edge, seed, texK, per, wl, warp;
+uniform vec3 cK, cS, cP;
+in vec2 v; out vec4 o;
+float lum(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
+float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
+vec3 gradeC(vec3 c){ float l = lum(c); return clamp(mix(c, mix(cS, cP, smoothstep(.04, .96, l)) * (.62 + .38 * c / max(l, .05)), grade), 0., 1.); }
+vec3 img(vec2 p, float lod){ return gradeC(textureLod(T, p / R * uS + uO, lod).rgb); }
+float edg(vec2 p){ float d = min(min(p.x, R.x - p.x), min(p.y, R.y - p.y)) / min(R.x, R.y); return smoothstep(0., max(edge, .001), d); }
+void main(){
+  vec2 p = v * R, q = floor(p / cell), cc = (q + .5) * cell;
+  vec3 c = img(cc, log2(max(1., cell * texK)));
+  float l = lum(c);
+  vec2 u = cc / R.y;                                                                  // in art heights
+  float bend = (vn(u * 2.2 + vec2(t * .07, -t * .05) + seed) - .5) * warp * 4.;        // the wave front, bent by slow noise
+  float wv = sin(6.2832 * (dot(u, vec2(.51, .86)) / wl - t / per) + bend + seed);      // rolls diagonally, top-left to bottom-right
+  float r = cell * .5 * (.15 + .85 * (1. - l)) * (1. + br * wv) * edg(cc);
+  r = min(r, cell * .74);
+  float m = 1. - smoothstep(r - .6, r + .6, length(p - cc));
+  float pa = under * edg(p);
+  vec3 dc = mix(c * .82, cK, ink);
+  o = vec4(dc * m, m) + vec4(img(p, log2(max(1., texK))) * pa, pa) * (1. - m);
+  o.rgb = clamp(o.rgb + (hash(floor(p)) - .5) * .07 * o.a, 0., 1.);                   // fine fixed grain (was a live overlay layer)
+}`;
+const agl = document.createElement('canvas').getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false });
+let AG = null;
+function artInit() {
+  if (!agl) { DECK.forEach(d => { d.cv.remove(); d.art.style.backgroundImage = `url(${ART[d.ci]})`; }); return; }   // no WebGL2: the plain photo
+  const g = agl, mk = (ty, src) => { const s = g.createShader(ty); g.shaderSource(s, src); g.compileShader(s); if (!g.getShaderParameter(s, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(s)); return s; };
+  const pr = g.createProgram();
+  g.attachShader(pr, mk(g.VERTEX_SHADER, `#version 300 es
+in vec2 a; out vec2 v; void main(){ v = vec2(a.x * .5 + .5, .5 - a.y * .5); gl_Position = vec4(a, 0., 1.); }`));
+  g.attachShader(pr, mk(g.FRAGMENT_SHADER, AFS)); g.linkProgram(pr);
+  if (!g.getProgramParameter(pr, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(pr));
+  g.useProgram(pr);
+  const b = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, b); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
+  const al = g.getAttribLocation(pr, 'a'); g.enableVertexAttribArray(al); g.vertexAttribPointer(al, 2, g.FLOAT, false, 0, 0);
+  const U = {}; for (const n of 'T R uS uO cell t br under ink grade edge seed texK per wl warp cK cS cP'.split(' ')) U[n] = g.getUniformLocation(pr, n);
+  AG = { U, tex: [], sz: [] };
+  ART.forEach((src, i) => {
+    const im = new Image();
+    im.onload = () => {
+      const tx = g.createTexture(); g.bindTexture(g.TEXTURE_2D, tx);
+      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im); g.generateMipmap(g.TEXTURE_2D);
+      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
+      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
+      AG.tex[i] = tx; AG.sz[i] = [im.naturalWidth, im.naturalHeight];
+    };
+    im.src = src;
+  });
+}
+const artDpr = () => Math.min(dpr, 1.5);   // the dots are ~3.7 px apart: 1.5× density is plenty, and much lighter than 2×
+function sizeArt() {          // the art canvases match the window's size on screen (the ring scales the cards by FAN.s)
+  const a = DECK[0].art, w = Math.max(1, Math.round(a.offsetWidth * FAN.s * artDpr())), h = Math.max(1, Math.round(a.offsetHeight * FAN.s * artDpr()));
+  for (const d of DECK) if (d.cv.width !== w || d.cv.height !== h) { d.cv.width = w; d.cv.height = h; }
+  if (agl) { agl.canvas.width = w; agl.canvas.height = h; }
+}
+function drawArt(t) {
+  if (!AG || t - (AG.last ?? -1) < 1 / 30 - .002) return;             // 30 fps is plenty for a 3 s breath
+  AG.last = t;
+  const g = agl, cv = g.canvas, U = AG.U, w = cv.width, h = cv.height, v3 = (u, c) => g.uniform3f(u, c[0] / 255, c[1] / 255, c[2] / 255);
+  g.viewport(0, 0, w, h); g.activeTexture(g.TEXTURE0); g.uniform1i(U.T, 0); g.uniform2f(U.R, w, h);
+  g.uniform1f(U.cell, P.artCell * artDpr()); g.uniform1f(U.t, reduced ? 0 : t); g.uniform1f(U.br, P.artBreath);
+  g.uniform1f(U.per, P.artPeriod); g.uniform1f(U.wl, P.artWave); g.uniform1f(U.warp, P.artWarp);
+  g.uniform1f(U.under, P.artPhoto); g.uniform1f(U.ink, P.artInk); g.uniform1f(U.grade, P.artGrade); g.uniform1f(U.edge, P.artEdge);
+  v3(U.cK, NAVY); v3(U.cS, DEEP); v3(U.cP, BG);
+  for (const d of DECK) {
+    const tx = AG.tex[d.ci]; if (!d.face || d.far || !tx) continue;
+    const [iw, ih] = AG.sz[d.ci], ra = w / h, ia = iw / ih;             // cover-fit the image into the window
+    const uS = ia > ra ? [ra / ia, 1] : [1, ia / ra];
+    g.bindTexture(g.TEXTURE_2D, tx);
+    g.uniform2f(U.uS, uS[0], uS[1]); g.uniform2f(U.uO, (1 - uS[0]) / 2, (1 - uS[1]) / 2);
+    g.uniform1f(U.texK, iw * uS[0] / w); g.uniform1f(U.seed, d.ci * 3.7);
+    g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.drawArrays(g.TRIANGLES, 0, 3);
+    d.cx.clearRect(0, 0, w, h); d.cx.drawImage(cv, 0, 0);
+  }
+}
+artInit();
 const aboutLay = $('aboutLay'), ablock = $('ablock');
 const nGrainM = $('ngrainM'); let nGrainK = -1;
 const pfoil = $('pfoil'), pgloss = $('pgloss'), cardStage = $('cardStage'), hud = $('hud'), gloss = $('gloss'), grainL = $('grainL'), skin = $('skin'), skinIn = $('skinIn'), holo = $('holo');
 const nameLay = $('nameLay'), plate = $('plate'), about = $('about'), cue = $('cue');
 let FAN = {}, T = {}, FR = {}, PL = {}, NM = {}, COL = {}, aboutTop = 0, unstickAt = 1e9;
+const LAND = { z: 0 };        // the landing zoom, 0 → 1 (enter())
 function layout() {
   W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
   const r = document.documentElement.style;
@@ -204,6 +312,7 @@ function layout() {
   const F = 100 * W * P.backFit / titleEl.offsetWidth;
   for (const el of [titleEl, titleX]) el.style.fontSize = F + 'px';
   T = { F, x0: (W - titleEl.offsetWidth) / 2, y0: P.backTop / 100 * H, s: P.navPx / F, x1: 16, y1: 14 };
+  T.land = -(T.y0 + titleEl.offsetHeight * 1.2 + 40);       // the landing starts the back title fully above the screen
   // name fitted to the width, sub under it
   nameEl.style.fontSize = '100px';
   const nw100 = [...nameEl.querySelectorAll('.w')].reduce((a, s) => a + s.offsetWidth, 0) + 30;
@@ -238,6 +347,14 @@ function layout() {
   about.style.height = ((fanEnd + P.fanHold) * H) + 'px';
   for (const d of DECK) { Object.assign(d.el.style, { left: FR.l + 'px', top: FR.t + 'px', width: FR.w + 'px', height: FR.h + 'px' }); d.el.querySelectorAll('.gr').forEach(g => g.style.backgroundImage = GRAIN_URL); }
   const cw = W * P.ringW; FAN = { x: W / 2, y: H * .52, s: cw / FR.w, R: cw * P.ringR, step: 360 / DECK.length };
+  sizeArt();
+  // thickness: faces at ±half, silver slices in between (CSS .sl; the hot spot follows each card's turn via --ex)
+  const th = P.cardThick, hz = th / 2;
+  for (const d of DECK) {
+    d.f.style.transform = `translateZ(${hz}px)`; d.b.style.transform = `rotateY(180deg) translateZ(${hz}px)`;
+    d.sl.forEach((s, j) => { const f = (j + .5) / d.sl.length;
+      s.style.display = th < 1 ? 'none' : ''; s.style.transform = `translateZ(${(hz - f * th).toFixed(2)}px)`; });
+  }
   aboutTop = about.offsetTop;
   unstickAt = aboutTop + about.offsetHeight - H;
   COL.cx = COL.l + COL.w / 2; COL.cy = COL.t + ablock.offsetHeight / 2;
@@ -399,7 +516,10 @@ let G = null, shineO = 0, GRAIN_URL = '';
 // matte grain for the card: one 160px noise tile made once (cheap; no live SVG filter on a full-screen layer)
 { const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d'), d = x.createImageData(160, 160);
   for (let i = 0; i < d.data.length; i += 4) { const v = 96 + Math.random() * 64 | 0; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
-  x.putImageData(d, 0, 0); const u = `url(${c.toDataURL()})`; document.getElementById('grainL').style.backgroundImage = u; document.getElementById('pgrain').style.backgroundImage = u; GRAIN_URL = u; }
+  x.putImageData(d, 0, 0); const u = `url(${c.toDataURL()})`; document.getElementById('grainL').style.backgroundImage = u; document.getElementById('pgrain').style.backgroundImage = u; GRAIN_URL = u;
+  // a softer tile (half the contrast ≈ the old .45 overlay) baked into the deck fronts' own background: painted once, free per frame
+  for (let i = 0; i < d.data.length; i += 4) { const v = 112 + Math.random() * 32 | 0; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; }
+  x.putImageData(d, 0, 0); document.getElementById('deckLay').style.setProperty('--grain', `url(${c.toDataURL()})`); }
 function glInit() {
   if (!gl) { fig.classList.add('noGL'); return; }
   const mk = (ty, src) => { const s = gl.createShader(ty); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
@@ -450,24 +570,26 @@ async function load() {
 const tPre = gsap.timeline({ delay: .15 }).to(preSpans, { yPercent: 0, duration: P.textDur * .5, ease: 'power3.out', stagger: P.lineStag });
 function enter() {
   entered = true; tPre.kill();                               // the intro tween must not fight the exit (that was the stuck "100")
-  const nl = P.nameLag, tx0 = Math.max(.3, .7 + P.imgDur - .1), rise = { duration: P.textDur, ease: 'power3.out' }, tl = gsap.timeline();
+  // one continuous landing: the morph (dots appear → resolution refines → photo) runs m0 → m1; from zoomAt of the way the camera
+  // moves in (he grows from photoFrom, the name block from nameFrom, nearer grows more), the back title slides down from above
+  // the screen as one block (no slot machine) and the name block rises out of its masks; everything lands as the photo resolves
+  // ease: expo out with a long, slow tail (Codrops-grade); ~90% of the move is done as the photo resolves, the rest glides to rest
+  const m0 = .3, mL = P.morphLen, m1 = m0 + mL, zAt = m0 + P.zoomAt * mL, land = { duration: P.landLen, ease: 'land' }, tl = gsap.timeline();
   tl.to(preSpans, { yPercent: -140, duration: .6, ease: 'power3.inOut', stagger: .05, overwrite: true })
     .set('#pre', { autoAlpha: 0 }, .75)
     .add(() => drop(W / 2, LG.cy ?? H * .4, 1.3), .2)
     .to(LG, { out: 1, duration: P.logoOut, ease: 'power1.inOut' }, .15)
-    .to(REV, { appear: 1, duration: .8, ease: 'power2.out' }, .3)
-    .to(REV, { lvl: STEPS, duration: P.imgDur, ease: 'power2.inOut' }, .7)
-    .to(REV, { tint: 1, duration: P.imgDur * .9, ease: 'power1.inOut' }, .85)
-    // text waits for the card: starts .1 s before the pixelation finishes (.7 + imgDur)
-    .to(tLine(0)[0], { yPercent: 0, ...rise, stagger: P.charStag }, tx0).to(tLine(0)[1], { yPercent: 0, ...rise, stagger: P.charStag }, tx0)
-    .to(tLine(1)[0], { yPercent: 0, ...rise, stagger: P.charStag }, tx0 + P.lineStag).to(tLine(1)[1], { yPercent: 0, ...rise, stagger: P.charStag }, tx0 + P.lineStag)
-    .to(nameChars, { yPercent: 0, ...rise, stagger: P.charStag }, tx0 + nl)
-    .to(subChars, { yPercent: 0, ...rise, duration: P.textDur * .8, stagger: P.charStag * .6 }, tx0 + .3 + nl)
-    .to(menuDots, { scale: 1, duration: .9, ease: 'chande', stagger: .04 }, 1.0)
-    .to({}, { duration: 1.2, onUpdate() { cueIn = this.progress(); } }, 1.8)
+    .to(REV, { appear: 1, duration: mL * .45, ease: 'power2.out' }, m0)
+    .to(REV, { lvl: STEPS, duration: mL * .8, ease: 'power2.inOut' }, m0 + mL * .2)
+    .to(REV, { tint: 1, duration: mL * .75, ease: 'power1.inOut' }, m0 + mL * .25)
+    .set(TCH.flat(2), { yPercent: 0 }, zAt)                                   // the back title arrives whole (it is above the screen here)
+    .to(LAND, { z: 1, ...land }, zAt)
+    .to([...nameChars, ...subChars], { yPercent: 0, ...land }, zAt)
+    .to(menuDots, { scale: 1, duration: .9, ease: 'chande', stagger: .04 }, m1 - .5)
+    .to({}, { duration: 1.2, onUpdate() { cueIn = this.progress(); } }, m1 - .2)
     .to({}, { duration: 1.4, onUpdate() { rest = this.progress(); } }, .6)
-    .to({}, { duration: 1.4, ease: 'power2.inOut', onUpdate() { lavaIn = this.ratio; } }, .7 + P.imgDur)   // the lava zone eases in only once he is fully built
-    .add(() => { document.body.classList.remove('loading'); lenis.start(); }, 1.2);
+    .to({}, { duration: 1.4, ease: 'power2.inOut', onUpdate() { lavaIn = this.ratio; } }, m1)   // the lava zone eases in only once he is fully built
+    .add(() => { document.body.classList.remove('loading'); lenis.start(); }, m1 - .3);
   if (!G) gsap.fromTo(img, { opacity: 0 }, { opacity: 1, duration: 1.2, ease: 'power2.out', delay: .4 });
   if (reduced) tl.progress(1);
 }
@@ -529,8 +651,8 @@ gsap.ticker.add(() => {
 
   const s = scrollPos(), u = Math.max(0, s - unstickAt);
   // title: docks into the navbar; the plain navy copy crossfades into the difference copy over the move (no snap)
-  const e = io3(clamp(s / (H * P.dockEnd))), sc = mix(1, T.s, e);
-  const tt = `translate3d(${f2(mix(T.x0, T.x1, e) - cam.x * 5 * (1 - e))}px,${f2(mix(T.y0, T.y1, e) - cam.y * 3 * (1 - e))}px,0) scale(${sc.toFixed(4)})`;
+  const e = io3(clamp(s / (H * P.dockEnd))), lz = LAND.z, sc = mix(1, T.s, e) * mix(P.backFrom, 1, lz);
+  const tt = `translate3d(${f2(mix(T.x0, T.x1, e) - cam.x * 5 * (1 - e))}px,${f2(mix(T.y0, T.y1, e) - cam.y * 3 * (1 - e) + T.land * (1 - lz))}px,0) scale(${sc.toFixed(4)})`;
   const xf = smooth(.15, .85, e);
   titleEl.style.transform = tt; titleX.style.transform = tt;
   // the difference copy stays opaque; its tint ramps from black (= no change under difference) to #e1eec3 while the navy copy
@@ -565,9 +687,9 @@ gsap.ticker.add(() => {
   // parallax inside the card: the back lags him (he rides the camera forward, the card's back drifts against it)
   skinIn.style.transform = `translate3d(${f2(-cam.x * P.parX * .7)}px,${f2(-cam.y * P.parY * .7)}px,0)`;
   holo.style.setProperty('--hx', f2(60 + cam.x * 18) + '%'); holo.style.setProperty('--hy', f2(50 + cam.y * 14) + '%');
-  fig.style.transform = `translate3d(calc(-50% + ${f2((FR.cx - W / 2) * k)}px),${f2((FR.bot - H) * k)}px,0) scale(${mix(1, FR.k, k).toFixed(4)})`;
+  fig.style.transform = `translate3d(calc(-50% + ${f2((FR.cx - W / 2) * k)}px),${f2((FR.bot - H) * k)}px,0) scale(${(mix(1, FR.k, k) * mix(P.photoFrom, 1, lz)).toFixed(4)})`;
   nameLay.style.transformOrigin = `${f2(mix(W / 2, PL.cx, k))}px ${f2(mix(NM.top, PL.cy, k))}px`;
-  nameLay.style.transform = `perspective(1100px) translate3d(${f2(-cam.x * P.parX * .6)}px,${f2(-cam.y * P.parY * .6 - u - bob2)}px,${f2(P.depth * .75 * k)}px) rotateY(${(k * P.cardRot * .45 + cam.x * P.parRot * .6).toFixed(3)}deg)`;
+  nameLay.style.transform = `perspective(1100px) translate3d(${f2(-cam.x * P.parX * .6)}px,${f2(-cam.y * P.parY * .6 - u - bob2)}px,${f2(P.depth * .75 * k)}px) rotateY(${(k * P.cardRot * .45 + cam.x * P.parRot * .6).toFixed(3)}deg) scale(${mix(P.nameFrom, 1, lz).toFixed(4)})`;
   // ---------- the turnover (scrubbed): a flick, then slow motion; the ID card shows it is a deck; then the magician's fan ----------
   const scT = s / H, n = DECK.length, fcx = FR.l + FR.w / 2, fcy = FR.t + FR.h / 2;
   const cx0 = cam.x * P.parX * .7, cy0 = cam.y * P.parY * .7 - u - bob, ry0 = P.cardRot + cam.x * P.parRot, rx0 = 2.5 - cam.y * P.parRot * .6;
@@ -577,7 +699,7 @@ gsap.ticker.add(() => {
   const pose = (i) => {
     const qa = clamp((scT - P.turnAt - i * P.turnLag) / P.turnLen), ea = turnE(qa), sw = Math.sin(Math.PI * ea);
     // start: in the stack behind the ID card (the top card is the ID card itself; the rest have their backs to you)
-    const ryS = i === 0 ? ry0 : ry0 + 180, zS = -P.depth - i * 5;
+    const ryS = i === 0 ? ry0 : ry0 + 180, zS = -P.depth - i * Math.max(5, P.cardThick + 1);
     // end: its place on the ring (we stand outside it; its centre is away from us)
     const th = ((i * FAN.step - RING.rot) % 360 + 540) % 360 - 180, tr = th * Math.PI / 180, tl = P.ringTilt * Math.PI / 180, back = FAN.R * (1 - Math.cos(tr));
     const front = 1 - smooth(0, FAN.step * .9, Math.abs(th));
@@ -587,13 +709,17 @@ gsap.ticker.add(() => {
     const x = mix(cx0, ex, ea), y = mix(cy0, ey, ea) - sw * H * .07, z = mix(zS, ez, ea) + sw * P.turnLift * (1 - i / (n * 1.6));
     const rz = P.turnSpin * ea, ry = mix(ryS, ryE, ea) + cam.x * P.parRot * (.6 + .4 * (1 - ea)), rx = mix(rx0, -P.ringTilt * .5, ea) - sw * 16 - cam.y * P.parRot * .5;
     const sc = mix(1, FAN.s, ea);
-    return { qa, qb: qa, z, ry, css: `perspective(1100px) translate3d(${f2(x)}px,${f2(y)}px,${f2(z)}px) rotateZ(${rz.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg) scale(${sc.toFixed(4)})`, x, y };
+    const ryT = mix(ryS, base, ea);                                  // the turnover alone, without the ring's spin
+    const far = ea > .5 && Math.abs(th) > 75;                         // the back of the ring: small, edge-on, not worth drawing art for
+    return { qa, qb: qa, z, ry, ryT, far, css: `perspective(1100px) translate3d(${f2(x)}px,${f2(y)}px,${f2(z)}px) rotateZ(${rz.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg) scale(${sc.toFixed(4)})`, x, y };
   };
   const p0 = pose(0);
   if (p0.qa > 0) {            // the real ID card (photo + skin) rides the top card's pose until it has turned away (backface hidden)
     port.style.transformOrigin = cardStage.style.transformOrigin = `${f2(fcx)}px ${f2(fcy)}px`;
     port.style.transform = cardStage.style.transform = p0.css;
-    const gone = p0.ry > 180 ? 'hidden' : '';                 // past half a turn the top card (deck) carries on alone
+    // past half the turnover the top card (deck) carries on alone; judged on the turn only, so the ring's spin never brings
+    // the ID card (his photo) back into the ring of conditions
+    const gone = p0.ryT > 180 ? 'hidden' : '';
     if (port.style.visibility !== gone) port.style.visibility = cardStage.style.visibility = gone;
     nameLay.style.opacity = (1 - smooth(0, .22, p0.qa)).toFixed(3);
   } else { nameLay.style.opacity = ''; if (port.style.visibility) port.style.visibility = cardStage.style.visibility = ''; }
@@ -601,12 +727,19 @@ gsap.ticker.add(() => {
   RING.live = scT >= fanDoneAt; RING.sc = scT; RING.doneAt = fanDoneAt;
   if (scT < P.spinAt && !RING.drag) { const st = 360 / n, home = Math.round(RING.rot / 360) * 360; RING.rot += (home - RING.rot) * .06; }   // scrolled back above: eases home (no jump) so the throw replays the same
   DECK.forEach((d, i) => {
-    if (!fanOn && k < .98) { if (d.el.style.opacity !== '0') d.el.style.opacity = 0; return; }   // once the card has landed the deck sits behind it
+    if (!fanOn && k < .98) { d.face = false; if (d.el.style.opacity !== '0') d.el.style.opacity = 0; return; }   // once the card has landed the deck sits behind it
     const pz = i === 0 ? p0 : pose(i);
+    d.face = fanOn && Math.cos(pz.ry * Math.PI / 180) > -.05;             // only faces we can see get their art drawn
     d.el.style.opacity = 1; d.el.style.transform = pz.css;
+    const ra = pz.ry * Math.PI / 180;                                      // silver edge: the hot spot follows the card's turn
+    const exv = 50 + Math.sin(ra) * 55;                                    // repaint the edges only when the spot has really moved
+    if (Math.abs(exv - (d.exv ?? -99)) > 1.5) { d.exv = exv; d.el.style.setProperty('--ex', f2(exv) + '%'); }
+    d.far = pz.far;
     d.el.style.zIndex = pz.qa > 0 ? 1000 + Math.round(pz.z) : 100 - i;   // nearer cards on top once thrown
   });
-  deckLay.style.setProperty('--gx', f2(40 + cam.x * 40) + '%'); deckLay.style.setProperty('--gy', f2(25 + cam.y * 30) + '%');
+  drawArt(t);
+  { const gx = 40 + cam.x * 40, gy = 25 + cam.y * 30;                   // gloss spot: repaint the 20 faces only when it has really moved
+    if (Math.abs(gx - (deckLay._gx ?? -99)) + Math.abs(gy - (deckLay._gy ?? -99)) > 1) { deckLay._gx = gx; deckLay._gy = gy; deckLay.style.setProperty('--gx', f2(gx) + '%'); deckLay.style.setProperty('--gy', f2(gy) + '%'); } }
   DECKC = fanOn ? { x: fcx + p0.x, y: fcy + p0.y } : null;
   nameEl.style.transform = `translate3d(${f2(NM.dx * k)}px,${f2(NM.ny * k)}px,0) scale(${mix(1, NM.ns, k).toFixed(4)})`;
   subEl.style.transform = `translate3d(${f2(NM.dx * k)}px,${f2(NM.sy * k)}px,0) scale(${mix(1, NM.ss, k).toFixed(4)})`;
@@ -663,4 +796,5 @@ addEventListener('pointerup', () => { if (!sd) return; sheet.style.transition = 
 // ---------- boot ----------
 glInit(); layout(); load();
 addEventListener('resize', () => layout());
-panel(S, DEF, { title: 'hero v4', actions: { replay: () => location.reload() }, onChange: () => layout() });
+// only what is still being worked on; every other group is decided (the values above are the approved ones)
+panel(S, DEF, { title: 'hero v4', actions: { replay: () => location.reload() }, onChange: () => layout(), groups: ['landing', 'deck', 'card art'] });
