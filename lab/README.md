@@ -113,9 +113,10 @@ Every number below is a ⚙ panel param, **in screens of scroll** (1 screen = on
 - Uiverse "Holographic ticket" by dexter-st (MIT; credit kept in `hero4.html`); simeydotme/pokemon-cards-css for the glare.
 
 ### Open
-1. **Card art:** one consistent dither style; the curators will make the images (Nano Banana / Gemini) and hand them over.
-2. **Card sheets:** what a tap on a card opens (its detail sheet).
-3. **Copy:** final condition list and lines; confirm "25+ years".
+1. **Card art: done (2027-01-01).** The curators' ten images (`assets/img/conditions/`) are drawn as a breathing dot screen (⚙ "card art").
+2. **Tap a card (focus), first version built (2027-01-01):** the card comes to you and its dots clear into the photo; swipe sideways through all ten; swipe down or tap outside to close (the mirror). No buttons yet; proof copy per condition still to come.
+   - **To do:** the grey dots under the open card vanish on the dither background. Make them very rounded squares (not circles), give them a slight outline, and adjust the colour so they read.
+3. **Copy: signed off (2027-01-01):** the ten conditions and "25+ years" are fine.
 4. **Fold 4, clinic gallery:** a 3DCarousel ring, one ring, every card different, reached by scrolling up out of the treat ring.
 5. **Where the ring settles** (open question D): judge once the art is in.
 6. **Desktop layout** (everything so far is phone-first).

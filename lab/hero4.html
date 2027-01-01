@@ -135,6 +135,10 @@
   .about{position:relative;height:200svh}
   #aboutLay{z-index:5;will-change:transform}
   .ablock{position:absolute;left:0;top:0;visibility:hidden}   /* shown by JS once the letters are split, masked and placed */
+  /* focus: dots under the open card (hero4.js sets each dot's size and colour from the swipe position, so they change smoothly) */
+  #focLay{z-index:7}
+  .fdots{position:absolute;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:9px;opacity:0}
+  .fdots i{display:block;width:6px;height:6px;border-radius:50%;background:#aab4b7}
   /* Fold 3 title over the ring: same letter entry as the About lines (hero4.js SPEC), centred */
   #specLay{z-index:6;will-change:transform}
   .sblock{position:absolute;left:0;top:0;visibility:hidden}
@@ -175,6 +179,7 @@
 
   <div class="stage" id="cardStage"><div class="cardbg" id="cardbg"><div class="skin" id="skin"><div class="skinIn" id="skinIn"><div class="holo" id="holo"></div><div class="mq" id="mq"><div class="lane"><div class="row"><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span></div></div><div class="lane"><div class="row"><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span></div></div><div class="lane"><div class="row"><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span></div></div><div class="lane"><div class="row"><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span></div></div></div></div></div><div class="gloss" id="gloss"></div><div class="grainL" id="grainL"></div></div></div><div class="stage" id="port"><div class="clip" id="clip"><div class="fig" id="fig"><img id="doctor" alt="Dr. Manish Kumar" decoding="async"><canvas id="card"></canvas></div></div></div>
   <div class="stage" id="nameLay"><div class="plate" id="plate"><i class="pfoil" id="pfoil"></i><i class="pgloss" id="pgloss"></i><i class="pgrain" id="pgrain"></i></div><div class="name" id="name"></div><div class="sub" id="sub"><span class="m"><span>MBBS · MD (Psy) · DPM</span></span></div></div>
+  <div class="stage" id="focLay"><div class="fdots" id="focDots"></div></div>
   <div class="stage" id="specLay"><div class="sblock" id="sblock">
     <p class="al ah">Specializations</p>
     <p class="al ab">Conditions Dr. Manish Kumar treats.</p>
