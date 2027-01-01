@@ -70,7 +70,7 @@
   .dk-f .art canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   .dk-f .tt{position:absolute;left:9%;right:9%;top:7%;font:400 20px/1 'Anton';color:var(--navy);letter-spacing:.01em}
   .dk-f .tx{position:absolute;left:9%;right:9%;bottom:8%;font:700 11px/1.35 'Satoshi';color:var(--deep)}
-  .dk-f .no{position:absolute;right:9%;top:7.5%;font:700 9px 'Satoshi';letter-spacing:.16em;color:var(--teal)}
+  .dk-f .no{position:absolute;right:5.5%;top:4.2%;font:700 9px 'Satoshi';letter-spacing:.16em;color:var(--teal)}
   .dk .gl{position:absolute;inset:0;mix-blend-mode:overlay;opacity:.55;pointer-events:none;
     background:radial-gradient(farthest-corner circle at var(--gx,40%) var(--gy,25%),rgba(241,240,235,.6) 0%,rgba(203,244,249,.35) 30%,rgba(8,19,57,.25) 100%)}
   .dk .gr{position:absolute;inset:0;mix-blend-mode:overlay;opacity:.45;pointer-events:none;background-size:120px 120px}
@@ -135,6 +135,11 @@
   .about{position:relative;height:200svh}
   #aboutLay{z-index:5;will-change:transform}
   .ablock{position:absolute;left:0;top:0;visibility:hidden}   /* shown by JS once the letters are split, masked and placed */
+  /* Fold 3 title over the ring: same letter entry as the About lines (hero4.js SPEC), centred */
+  #specLay{z-index:6;will-change:transform}
+  .sblock{position:absolute;left:0;top:0;visibility:hidden}
+  .sblock .al{text-align:center}
+  .sblock .ab{margin-top:8px;font-size:15px}
   .al{display:block;margin:0;text-align:left}
   .al .c{display:inline-block;opacity:.16;will-change:transform,opacity}
   .al .am{display:inline-block;overflow:hidden;vertical-align:top;padding:.45em .2em;margin:-.45em -.2em}   /* roomy letter masks so the halo is not clipped */
@@ -170,6 +175,10 @@
 
   <div class="stage" id="cardStage"><div class="cardbg" id="cardbg"><div class="skin" id="skin"><div class="skinIn" id="skinIn"><div class="holo" id="holo"></div><div class="mq" id="mq"><div class="lane"><div class="row"><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span></div></div><div class="lane"><div class="row"><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span></div></div><div class="lane"><div class="row"><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span></div></div><div class="lane"><div class="row"><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span><span>MIND &amp; BEHAVIOUR</span></div></div></div></div></div><div class="gloss" id="gloss"></div><div class="grainL" id="grainL"></div></div></div><div class="stage" id="port"><div class="clip" id="clip"><div class="fig" id="fig"><img id="doctor" alt="Dr. Manish Kumar" decoding="async"><canvas id="card"></canvas></div></div></div>
   <div class="stage" id="nameLay"><div class="plate" id="plate"><i class="pfoil" id="pfoil"></i><i class="pgloss" id="pgloss"></i><i class="pgrain" id="pgrain"></i></div><div class="name" id="name"></div><div class="sub" id="sub"><span class="m"><span>MBBS · MD (Psy) · DPM</span></span></div></div>
+  <div class="stage" id="specLay"><div class="sblock" id="sblock">
+    <p class="al ah">Specializations</p>
+    <p class="al ab">Conditions Dr. Manish Kumar treats.</p>
+  </div></div>
   <div class="stage" id="aboutLay"><div class="ablock" id="ablock">
     <p class="al ah">Calm,</p>
     <p class="al ah">private care</p>

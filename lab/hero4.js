@@ -53,7 +53,7 @@ const S = {
   turnLag:   { v: .04, min: 0, max: .1, step: .001, g: 'deck', h: 'screens each deck card trails the one in front' },
   turnSpin:  { v: -360, min: -720, max: 360, step: 10, g: 'deck', h: 'deg the deck spins on its face (3DStackMotion twists ~ -220)' },
   turnLift:  { v: 240, min: 0, max: 600, g: 'deck', h: 'px the deck swings toward you mid-turn' },
-  ringW:     { v: .6, min: .3, max: .9, g: 'deck', h: 'front card width, share of the screen' },
+  ringW:     { v: .5, min: .3, max: .9, g: 'deck', h: 'front card width, share of the screen' },
   ringR:     { v: 1.8, min: 1, max: 4, step: .05, g: 'deck', h: 'ring radius, in front-card widths' },
   ringTilt:  { v: 9, min: 0, max: 30, step: .5, g: 'deck', h: 'deg we look down on the ring (far cards peek over the top)' },
   spinAt:    { v: 2.4, min: 1, max: 5, step: .01, g: 'deck', h: 'screens of scroll: the ring starts turning (cards still floating in)' },
@@ -67,6 +67,10 @@ const S = {
   photoFrom: { v: .85, min: .4, max: 1, step: .01, g: 'landing', h: 'his size before the zoom (share of full)' },
   nameFrom:  { v: .8, min: .4, max: 1, step: .01, g: 'landing', h: 'name block size before the zoom (nearest layer: grows most)' },
   backFrom:  { v: .92, min: .4, max: 1, step: .01, g: 'landing', h: 'back title size as it starts sliding down (farthest layer: grows least)' },
+  specAt:    { v: 2.2, min: 1, max: 5, step: .01, g: 'deck', h: 'screens of scroll: the "Specializations" title starts rising (as the ring forms)' },
+  specGap:   { v: .06, min: 0, max: .3, step: .005, g: 'deck', h: 'screens between its lines' },
+  specIn:    { v: .18, min: .02, max: 1, step: .01, g: 'deck', h: 'screens one line takes to rise and fill' },
+  specTop:   { v: 11, min: 2, max: 40, step: .5, g: 'deck', h: 'svh: title block from the top of the screen' },
   cardThick: { v: 7, min: 0, max: 20, step: .5, g: 'deck', h: 'px thickness of each card (edge slices between its faces)' },
   artCell:   { v: 3.7, min: 1.2, max: 8, step: .1, g: 'card art', h: 'px between dots (smaller = higher resolution)' },
   artBreath: { v: .5, min: 0, max: 1, g: 'card art', h: 'how much the dots swell and shrink as the wave passes' },
@@ -151,7 +155,7 @@ const scrollPos = () => lenis.animatedScroll ?? scrollY;
 
 // ---------- text ----------
 const nameEl = $('name'), subEl = $('sub');
-nameEl.innerHTML = 'Manish Kumar'.split(' ').map(w => `<span class="w">${[...w].map(c => `<span class="cm"><span>${c}</span></span>`).join('')}</span>`).join(' ');
+nameEl.innerHTML = 'Dr. Manish Kumar'.split(' ')   // always "Dr." (curators' rule).map(w => `<span class="w">${[...w].map(c => `<span class="cm"><span>${c}</span></span>`).join('')}</span>`).join(' ');
 const titleEl = $('title'), titleX = $('titleX');
 // letters in their own masks (title lines of both copies, and the credentials), so they rise letter by letter
 const esc = c => c === '&' ? '&amp;' : c === '<' ? '&lt;' : c;
@@ -167,7 +171,9 @@ nameEl.style.transformOrigin = '50% 0'; subEl.style.transformOrigin = '50% 0';
 
 // About lines (Fold 2): words kept whole, every letter in its own roomy mask. Each line has one paused timeline:
 // letters rise from their masks (the title's rise), then fill grey → navy letter by letter. Exit = the same timeline reversed.
-const LINES = [...document.querySelectorAll('.al')].map((el, i) => {
+const LINES = [...document.querySelectorAll('#ablock .al')].map(mkLine);
+const SPEC = [...document.querySelectorAll('#sblock .al')].map(mkLine);   // Fold 3 title: the same entry as the About lines
+function mkLine(el, i) {
   el.innerHTML = el.textContent.trim().split(' ').map(w => `<span class="w">${[...w].map(c => `<span class="am"><span class="c">${esc(c)}</span></span>`).join('')}</span>`).join(' ');
   const ch = [...el.querySelectorAll('.c')], head = el.classList.contains('ah');
   gsap.set(ch, { yPercent: 230, opacity: .16 });   // fully below the roomy mask (115% left the tops showing)
@@ -175,7 +181,7 @@ const LINES = [...document.querySelectorAll('.al')].map((el, i) => {
     .to(ch, { yPercent: 0, duration: P.textDur, ease: 'power3.out', stagger: head ? P.charStag : P.charStag * .5 }, 0)
     .to(ch, { opacity: 1, duration: 1.4, ease: 'power2.inOut', stagger: head ? .05 : .02 }, .35);
   return { el, ch, tl, i, pr: -1 };
-});
+}
 
 // ---------- layout ----------
 const fig = $('fig'), img = $('doctor'), card = $('card'), port = $('port'), clipEl = $('clip'), cardbg = $('cardbg');
@@ -196,16 +202,23 @@ const CONDS = [
   ['Sexual Health', 'Confidential care for sexual concerns.'],
 ];
 const deckLay = $('deckLay');
+const BACK_HTML = `<i class="fc dk-b"><span class="bf"></span><span class="ring"></span><svg class="lg"></svg><span class="bw">MIND &amp; BEHAVIOUR</span><span class="gl"></span><span class="gr"></span></i>`;
 const DECK = CONDS.map(([tt, tx], i) => {
   const el = document.createElement('div'); el.className = 'dk';
   el.innerHTML = `<i class="fc dk-f"><span class="art"></span><span class="tt">${tt}</span><span class="no">${String(i + 1).padStart(2, '0')}</span><span class="tx">${tx}</span><span class="gl"></span></i>`   // front grain: baked into the face background (CSS) + the art shader, no live blend layer
-    + `<i class="fc dk-b"><span class="bf"></span><span class="ring"></span><svg class="lg"></svg><span class="bw">MIND &amp; BEHAVIOUR</span><span class="gl"></span><span class="gr"></span></i>`;
+    + BACK_HTML;
   el.insertAdjacentHTML('afterbegin', '<b class="sl"></b>'.repeat(4));   // edge slices between the faces: the card's thickness (4 keeps it light)
   deckLay.append(el);
   const art = el.querySelector('.art'), cv = document.createElement('canvas'); art.append(cv);
   return { el, f: el.querySelector('.dk-f'), b: el.querySelector('.dk-b'), sl: [...el.querySelectorAll('.sl')], art, cv, cx: cv.getContext('2d'), ci: i, face: false };
-}).reverse();                 // DECK[0] = the card on top (it is the ID card's back)
+}).reverse();                 // DECK[0] = the top condition card (under the carrier)
 DECK.forEach((d, i) => d.el.style.zIndex = 100 - i);
+// the carrier: the ID card's own back (back face only). It turns with his card and goes away while its back faces us
+const CAR = (() => {
+  const el = document.createElement('div'); el.className = 'dk'; el.innerHTML = BACK_HTML;
+  el.insertAdjacentHTML('afterbegin', '<b class="sl"></b>'.repeat(4)); el.style.zIndex = 101; deckLay.append(el);
+  return { el, f: null, b: el.querySelector('.dk-b'), sl: [...el.querySelectorAll('.sl')] };
+})();
 function deckBacks() {        // the dither logo on every card back, monochrome ice
   if (!LG.D) return; const D = LG.D, s = 10;
   const svg = `<svg viewBox="${-s} ${-s} ${(D.cols + 1) * s} ${(D.rows + 1) * s}">` + D.dots.map(d => `<circle cx="${d[0] * s}" cy="${d[1] * s}" r="${(d[2] * s * .5).toFixed(2)}"/>`).join('') + '</svg>';
@@ -297,7 +310,7 @@ function drawArt(t) {
   }
 }
 artInit();
-const aboutLay = $('aboutLay'), ablock = $('ablock');
+const aboutLay = $('aboutLay'), ablock = $('ablock'), specLay = $('specLay'), sblock = $('sblock');
 const nGrainM = $('ngrainM'); let nGrainK = -1;
 const pfoil = $('pfoil'), pgloss = $('pgloss'), cardStage = $('cardStage'), hud = $('hud'), gloss = $('gloss'), grainL = $('grainL'), skin = $('skin'), skinIn = $('skinIn'), holo = $('holo');
 const nameLay = $('nameLay'), plate = $('plate'), about = $('about'), cue = $('cue');
@@ -314,10 +327,13 @@ function layout() {
   T = { F, x0: (W - titleEl.offsetWidth) / 2, y0: P.backTop / 100 * H, s: P.navPx / F, x1: 16, y1: 14 };
   T.land = -(T.y0 + titleEl.offsetHeight * 1.2 + 40);       // the landing starts the back title fully above the screen
   // name fitted to the width, sub under it
+  // the size is fitted on "Manish Kumar" alone, so adding "Dr." widens the line instead of shrinking the letters
+  // (only if the full line would not fit the screen does it shrink, just enough to fit)
   nameEl.style.fontSize = '100px';
-  const nw100 = [...nameEl.querySelectorAll('.w')].reduce((a, s) => a + s.offsetWidth, 0) + 30;
-  const nf = 100 * W * P.nameFit / nw100; nameEl.style.fontSize = nf + 'px';
-  const nameTopPx = P.nameTop / 100 * H, nameW = W * P.nameFit;
+  const nws = [...nameEl.querySelectorAll('.w')].map(s => s.offsetWidth);
+  const nw100 = nws.slice(1).reduce((a, b) => a + b, 0) + 30, nwAll100 = nws.reduce((a, b) => a + b, 0) + 30 * 1.7;
+  const nf = Math.min(100 * W * P.nameFit / nw100, 100 * (W - 24) / nwAll100); nameEl.style.fontSize = nf + 'px';
+  const nameTopPx = P.nameTop / 100 * H, nameW = nw100 * nf / 100, nameWAll = nwAll100 * nf / 100;
   subEl.style.top = (nameTopPx + nf * 1.12) + 'px';
   subLine.style.display = 'inline-block'; const subW = subLine.offsetWidth, subH = subLine.offsetHeight; subLine.style.display = '';
   // the card (sketch: left, about half the width, upper middle)
@@ -327,9 +343,10 @@ function layout() {
   FR.k = FR.h * 1.21 / figH;                               // he stays big: head near the card top, bottom cropped by it
   FR.cx = FR.l + FR.w / 2; FR.bot = FR.t + FR.h * .05 + FR.h * 1.21;
   // the name plate: under the card's bottom-right, ahead in z
-  const pw = FR.w * .92, ns = (pw - 26) / nameW, ss = Math.min(.85, (pw - 26) / Math.max(1, subW));
+  // letters keep the size they had without "Dr."; the plate widens to hold the extra word
+  const pw0 = FR.w * .92, ns = (pw0 - 26) / nameW, ss = Math.min(.85, (pw0 - 26) / Math.max(1, subW)), pw = Math.max(pw0, nameWAll * ns + 26);
   const ph = 13 + nf * ns * 1.04 + 5 + subH * ss + 13;
-  PL = { l: FR.l + FR.w * .16, t: FR.t + FR.h - 24, w: pw, h: ph };
+  PL = { l: Math.min(FR.l + FR.w * .16, W - 10 - pw), t: FR.t + FR.h - 24, w: pw, h: ph };   // never past the right edge
   PL.cx = PL.l + pw / 2; PL.cy = PL.t + ph / 2;
   Object.assign(plate.style, { left: PL.l + 'px', top: PL.t + 'px', width: pw + 'px', height: ph + 'px' });
   NM = { top: nameTopPx, ns, ss, dx: PL.cx - W / 2, ny: PL.t + 13 - nameTopPx, sy: PL.t + 13 + nf * ns * 1.04 + 5 - (nameTopPx + nf * 1.12) };
@@ -343,15 +360,16 @@ function layout() {
     const hf = Math.min(80, 100 * COL.w / widest * .98); heads.forEach(L => L.el.style.fontSize = hf + 'px');
   }
   // scroll length: About + the turnover + the fan + its hold; the deck lets go after that
-  const fanEnd = P.turnAt + P.turnLen + (DECK.length - 1) * P.turnLag;
+  const fanEnd = P.turnAt + P.turnLen + DECK.length * P.turnLag;
   about.style.height = ((fanEnd + P.fanHold) * H) + 'px';
-  for (const d of DECK) { Object.assign(d.el.style, { left: FR.l + 'px', top: FR.t + 'px', width: FR.w + 'px', height: FR.h + 'px' }); d.el.querySelectorAll('.gr').forEach(g => g.style.backgroundImage = GRAIN_URL); }
-  const cw = W * P.ringW; FAN = { x: W / 2, y: H * .52, s: cw / FR.w, R: cw * P.ringR, step: 360 / DECK.length };
+  for (const d of [CAR, ...DECK]) { Object.assign(d.el.style, { left: FR.l + 'px', top: FR.t + 'px', width: FR.w + 'px', height: FR.h + 'px' }); d.el.querySelectorAll('.gr').forEach(g => g.style.backgroundImage = GRAIN_URL); }
+  Object.assign(sblock.style, { left: '24px', width: (W - 48) + 'px', top: (P.specTop / 100 * H) + 'px', visibility: 'visible' });
+  const cw = W * P.ringW; FAN = { x: W / 2, y: H * .52 + 40, s: cw / FR.w, R: cw * P.ringR, step: 360 / DECK.length };
   sizeArt();
   // thickness: faces at ±half, silver slices in between (CSS .sl; the hot spot follows each card's turn via --ex)
   const th = P.cardThick, hz = th / 2;
-  for (const d of DECK) {
-    d.f.style.transform = `translateZ(${hz}px)`; d.b.style.transform = `rotateY(180deg) translateZ(${hz}px)`;
+  for (const d of [CAR, ...DECK]) {
+    if (d.f) d.f.style.transform = `translateZ(${hz}px)`; d.b.style.transform = `rotateY(180deg) translateZ(${hz}px)`;
     d.sl.forEach((s, j) => { const f = (j + .5) / d.sl.length;
       s.style.display = th < 1 ? 'none' : ''; s.style.transform = `translateZ(${(hz - f * th).toFixed(2)}px)`; });
   }
@@ -695,26 +713,28 @@ gsap.ticker.add(() => {
   const cx0 = cam.x * P.parX * .7, cy0 = cam.y * P.parY * .7 - u - bob, ry0 = P.cardRot + cam.x * P.parRot, rx0 = 2.5 - cam.y * P.parRot * .6;
   // one throw: every card flies from its place in the stack straight to its place on the ring, trailing the one before it
   // (3DStackMotion's trail), twisting on the way; fast flick, then slow motion as it floats into the ring
-  const fanDoneAt = P.turnAt + P.turnLen + (n - 1) * P.turnLag;
-  const pose = (i) => {
-    const qa = clamp((scT - P.turnAt - i * P.turnLag) / P.turnLen), ea = turnE(qa), sw = Math.sin(Math.PI * ea);
-    // start: in the stack behind the ID card (the top card is the ID card itself; the rest have their backs to you)
-    const ryS = i === 0 ? ry0 : ry0 + 180, zS = -P.depth - i * Math.max(5, P.cardThick + 1);
+  const fanDoneAt = P.turnAt + P.turnLen + n * P.turnLag;
+  // id = the carrier (the ID card's own back, slot 0): it flips with the ID card and goes away while its back faces us.
+  // The ten condition cards sit behind it in slots 1..10, backs to you, and turn the short way to their ring places.
+  const pose = (i, id = false) => {
+    const j = id ? 0 : i + 1;                                         // slot in the stack (and in the trail)
+    const qa = clamp((scT - P.turnAt - j * P.turnLag) / P.turnLen), ea = turnE(qa), sw = Math.sin(Math.PI * ea);
+    const ryS = id ? ry0 : ry0 + 180, zS = -P.depth - j * Math.max(5, P.cardThick + 1);
     // end: its place on the ring (we stand outside it; its centre is away from us)
     const th = ((i * FAN.step - RING.rot) % 360 + 540) % 360 - 180, tr = th * Math.PI / 180, tl = P.ringTilt * Math.PI / 180, back = FAN.R * (1 - Math.cos(tr));
     const front = 1 - smooth(0, FAN.step * .9, Math.abs(th));
     const ex = FAN.x + FAN.R * Math.sin(tr) - fcx + cx0 * .5, ey = FAN.y - back * Math.sin(tl) - fcy + cy0 * .5 - front * 6 * (1 - Math.cos(t * 2.094)) / 2 * ea, ez = -back * Math.cos(tl);
-    // turn: the top card flips right over (back, then its face); the others turn the short way from their backs
-    const th0 = ((i * FAN.step) % 360 + 540) % 360 - 180, base = i === 0 ? 360 : (th0 < 0 ? th0 + 360 : th0), ryE = base - RING.rot;   // continuous while the ring turns
-    const x = mix(cx0, ex, ea), y = mix(cy0, ey, ea) - sw * H * .07, z = mix(zS, ez, ea) + sw * P.turnLift * (1 - i / (n * 1.6));
+    // turn: the carrier flips right over; the condition cards turn the short way from their backs
+    const th0 = ((i * FAN.step) % 360 + 540) % 360 - 180, base = id ? 360 : (th0 < 0 ? th0 + 360 : th0), ryE = base - RING.rot;   // continuous while the ring turns
+    const x = mix(cx0, ex, ea), y = mix(cy0, ey, ea) - sw * H * .07, z = mix(zS, ez, ea) + sw * P.turnLift * (1 - j / ((n + 1) * 1.6));
     const rz = P.turnSpin * ea, ry = mix(ryS, ryE, ea) + cam.x * P.parRot * (.6 + .4 * (1 - ea)), rx = mix(rx0, -P.ringTilt * .5, ea) - sw * 16 - cam.y * P.parRot * .5;
     const sc = mix(1, FAN.s, ea);
     const ryT = mix(ryS, base, ea);                                  // the turnover alone, without the ring's spin
     const far = ea > .5 && Math.abs(th) > 75;                         // the back of the ring: small, edge-on, not worth drawing art for
     return { qa, qb: qa, z, ry, ryT, far, css: `perspective(1100px) translate3d(${f2(x)}px,${f2(y)}px,${f2(z)}px) rotateZ(${rz.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg) scale(${sc.toFixed(4)})`, x, y };
   };
-  const p0 = pose(0);
-  if (p0.qa > 0) {            // the real ID card (photo + skin) rides the top card's pose until it has turned away (backface hidden)
+  const p0 = pose(0, true);
+  if (p0.qa > 0) {            // the real ID card (photo + skin) rides the carrier's pose until it has turned away (backface hidden)
     port.style.transformOrigin = cardStage.style.transformOrigin = `${f2(fcx)}px ${f2(fcy)}px`;
     port.style.transform = cardStage.style.transform = p0.css;
     // past half the turnover the top card (deck) carries on alone; judged on the turn only, so the ring's spin never brings
@@ -726,9 +746,18 @@ gsap.ticker.add(() => {
   const fanOn = p0.qa > 0;
   RING.live = scT >= fanDoneAt; RING.sc = scT; RING.doneAt = fanDoneAt;
   if (scT < P.spinAt && !RING.drag) { const st = 360 / n, home = Math.round(RING.rot / 360) * 360; RING.rot += (home - RING.rot) * .06; }   // scrolled back above: eases home (no jump) so the throw replays the same
+  // the carrier: his card's back. It goes away (scrubbed fade) while its back faces us, so his card never joins the ring
+  if (!fanOn && k < .98) { if (CAR.el.style.opacity !== '0') CAR.el.style.opacity = 0; }
+  else {
+    const cOp = 1 - smooth(160, 235, p0.ryT);
+    CAR.el.style.opacity = cOp.toFixed(3); CAR.el.style.visibility = cOp <= 0 ? 'hidden' : '';
+    CAR.el.style.transform = p0.css; CAR.el.style.zIndex = p0.qa > 0 ? 1000 + Math.round(p0.z) : 101;
+    const cex = 50 + Math.sin(p0.ry * Math.PI / 180) * 55;
+    if (Math.abs(cex - (CAR.exv ?? -99)) > 1.5) { CAR.exv = cex; CAR.el.style.setProperty('--ex', f2(cex) + '%'); }
+  }
   DECK.forEach((d, i) => {
     if (!fanOn && k < .98) { d.face = false; if (d.el.style.opacity !== '0') d.el.style.opacity = 0; return; }   // once the card has landed the deck sits behind it
-    const pz = i === 0 ? p0 : pose(i);
+    const pz = pose(i);
     d.face = fanOn && Math.cos(pz.ry * Math.PI / 180) > -.05;             // only faces we can see get their art drawn
     d.el.style.opacity = 1; d.el.style.transform = pz.css;
     const ra = pz.ry * Math.PI / 180;                                      // silver edge: the hot spot follows the card's turn
@@ -772,6 +801,12 @@ gsap.ticker.add(() => {
     const pr = Math.min(pin, pout);
     if (Math.abs(pr - L.pr) > .0005) { L.pr = pr; L.tl.progress(pr); }
   }
+  // Fold 3 title: scrubbed like the About lines (specAt + i·specGap → + specIn); it leaves with the fold (u)
+  for (const L of SPEC) {
+    const pr = clamp((scr - P.specAt - L.i * P.specGap) / P.specIn);
+    if (Math.abs(pr - L.pr) > .0005) { L.pr = pr; L.tl.progress(pr); }
+  }
+  specLay.style.transform = `translate3d(${f2(cam.x * P.parX * .3)}px,${f2(cam.y * P.parY * .3 - u)}px,0)`;
   // the block turns inward as the card's mirror (its left edge back), with the camera, and drifts up a touch (parallax)
   const drift = Math.max(0, scr - P.aboutAt) * H * P.aboutPar;
   aboutLay.style.transformOrigin = `${f2(COL.cx)}px ${f2(COL.cy)}px`;
