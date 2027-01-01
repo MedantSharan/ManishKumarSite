@@ -129,7 +129,7 @@ const S = {
   parX:      { v: 10, min: 0, max: 40, g: '3D', h: 'px' },
   parY:      { v: 7, min: 0, max: 40, g: '3D', h: 'px' },
   idle:      { v: .6, min: 0, max: 1.5, g: '3D', h: 'idle drift' },
-  cardRot:   { v: 14, min: 0, max: 35, step: .5, g: '3D', h: 'deg the card turns (right edge back)' },
+  cardRot:   { v: 24, min: 0, max: 35, step: .5, g: '3D', h: 'deg the card turns (right edge back)' },
   depth:     { v: 60, min: 0, max: 200, g: '3D', h: 'px the card goes back / the plate comes forward' },
 
   grade:     { v: .55, min: 0, max: 1, g: 'photo' },
@@ -192,6 +192,7 @@ function mkLine(el, i) {
 const fig = $('fig'), img = $('doctor'), card = $('card'), port = $('port'), clipEl = $('clip'), cardbg = $('cardbg');
 const LANES = [...document.querySelectorAll('#mq .lane')];
 // ---------- Fold 3 deck: ten condition cards (lines from the original site, signed off 2027-01-01; art = the curators' images) ----------
+const ART_LOW = new Set([7]);   // 08 Children & Teens: keep the child, not the sky, in the open card
 const ART = ['01-depression', '02-addiction', '03-sleep', '04-headache', '05-dementia', '06-schizophrenia', '07-ocd', '08-childadolescent', '09-epilepsy', '10-sexualhealth']
   .map(n => `../assets/img/conditions/${n}.png`);
 const CONDS = [
@@ -207,15 +208,25 @@ const CONDS = [
   ['Sexual Health', 'Confidential care for sexual concerns.'],
 ];
 const deckLay = $('deckLay');
+// the open card's small line (placeholder: true clinic facts only, same on every card, until per-condition copy is signed off)
+const PX = 'Diagnosis and care by Dr. Manish Kumar, MD Psychiatry. Counselling, lab and pharmacy under one roof.';
+// dither masks for text: 17 steps of a 4×4 Bayer pattern (3 px cells); step k shows the cells whose rank is below k
+const BAYER = (() => {
+  const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], c = 3, cv = document.createElement('canvas'); cv.width = cv.height = 4 * c;
+  const x = cv.getContext('2d'), out = []; x.fillStyle = '#000';
+  for (let k = 0; k <= 16; k++) { x.clearRect(0, 0, 4 * c, 4 * c); for (let i = 0; i < 16; i++) if (B[i] < k) x.fillRect((i % 4) * c, (i >> 2) * c, c, c); out.push(`url(${cv.toDataURL()})`); }
+  return out;
+})();
 const BACK_HTML = `<i class="fc dk-b"><span class="bf"></span><span class="ring"></span><svg class="lg"></svg><span class="bw">MIND &amp; BEHAVIOUR</span><span class="gl"></span><span class="gr"></span></i>`;
 const DECK = CONDS.map(([tt, tx], i) => {
   const el = document.createElement('div'); el.className = 'dk';
-  el.innerHTML = `<i class="fc dk-f"><span class="art"></span><span class="tt">${tt}</span><span class="no">${String(i + 1).padStart(2, '0')}</span><span class="tx">${tx}</span><span class="gl"></span></i>`   // front grain: baked into the face background (CSS) + the art shader, no live blend layer
+  el.innerHTML = `<i class="fc dk-f"><span class="hf"></span><span class="hg"></span><span class="art"></span><span class="tt">${tt}</span><span class="no">${String(i + 1).padStart(2, '0')}</span><span class="tx">${tx}</span><span class="px">${PX}</span></i>`   // front grain: baked into the face background (CSS) + the art shader, no live blend layer
     + BACK_HTML;
   el.insertAdjacentHTML('afterbegin', '<b class="sl"></b>'.repeat(4));   // edge slices between the faces: the card's thickness (4 keeps it light)
   deckLay.append(el);
   const art = el.querySelector('.art'), cv = document.createElement('canvas'); art.append(cv);
-  return { el, f: el.querySelector('.dk-f'), b: el.querySelector('.dk-b'), sl: [...el.querySelectorAll('.sl')], art, cv, cx: cv.getContext('2d'), ci: i, face: false };
+  const px = el.querySelector('.px'); px.style.webkitMaskImage = px.style.maskImage = BAYER[0];   // hidden until the card opens
+  return { el, f: el.querySelector('.dk-f'), b: el.querySelector('.dk-b'), sl: [...el.querySelectorAll('.sl')], art, cv, px, cx: cv.getContext('2d'), ci: i, face: false, hfe: el.querySelector('.hf') };
 });                           // DECK[0] = card 01, on top: its back IS the ID card's back; 02–10 sit behind it
 DECK.forEach((d, i) => d.el.style.zIndex = 100 - i);
 function deckBacks() {        // the dither logo on every card back, monochrome ice
@@ -326,7 +337,7 @@ const focDots = $('focDots'), FDOTS = CONDS.map(() => focDots.appendChild(docume
 const nGrainM = $('ngrainM'); let nGrainK = -1;
 const pfoil = $('pfoil'), pgloss = $('pgloss'), cardStage = $('cardStage'), hud = $('hud'), gloss = $('gloss'), grainL = $('grainL'), skin = $('skin'), skinIn = $('skinIn'), holo = $('holo');
 const nameLay = $('nameLay'), plate = $('plate'), about = $('about'), cue = $('cue');
-let FAN = {}, T = {}, FR = {}, PL = {}, NM = {}, COL = {}, aboutTop = 0, unstickAt = 1e9;
+let FOIL = 0, FAN = {}, T = {}, FR = {}, PL = {}, NM = {}, COL = {}, aboutTop = 0, unstickAt = 1e9;
 const LAND = { z: 0 };        // the landing zoom, 0 → 1 (enter())
 function layout() {
   W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
@@ -355,10 +366,11 @@ function layout() {
   FR.k = FR.h * 1.21 / figH;                               // he stays big: head near the card top, bottom cropped by it
   FR.cx = FR.l + FR.w / 2; FR.bot = FR.t + FR.h * .05 + FR.h * 1.21;
   // the name plate: under the card's bottom-right, ahead in z
-  // letters keep the size they had without "Dr."; the plate widens to hold the extra word
-  const pw0 = FR.w * .92, ns = (pw0 - 26) / nameW, ss = Math.min(.85, (pw0 - 26) / Math.max(1, subW)), pw = Math.max(pw0, nameWAll * ns + 26);
+  // the plate stays within the card's width (slight offset right); the full "Dr. Manish Kumar" is sized to fit it,
+  // so it never reaches into the text column (the name appears elsewhere in this fold, it need not be big here)
+  const pw = FR.w * .86, ns = (pw - 26) / nameWAll, ss = Math.min(.85, (pw - 26) / Math.max(1, subW));
   const ph = 13 + nf * ns * 1.04 + 5 + subH * ss + 13;
-  PL = { l: Math.min(FR.l + FR.w * .16, W - 10 - pw), t: FR.t + FR.h - 24, w: pw, h: ph };   // never past the right edge
+  PL = { l: FR.l + FR.w * .1, t: FR.t + FR.h - 24, w: pw, h: ph };
   PL.cx = PL.l + pw / 2; PL.cy = PL.t + ph / 2;
   Object.assign(plate.style, { left: PL.l + 'px', top: PL.t + 'px', width: pw + 'px', height: ph + 'px' });
   NM = { top: nameTopPx, ns, ss, dx: PL.cx - W / 2, ny: PL.t + 13 - nameTopPx, sy: PL.t + 13 + nf * ns * 1.04 + 5 - (nameTopPx + nf * 1.12) };
@@ -377,9 +389,12 @@ function layout() {
   for (const d of DECK) { Object.assign(d.el.style, { left: FR.l + 'px', top: FR.t + 'px', width: FR.w + 'px', height: FR.h + 'px' }); d.el.querySelectorAll('.gr').forEach(g => g.style.backgroundImage = GRAIN_URL); }
   Object.assign(sblock.style, { left: '24px', width: (W - 48) + 'px', top: (P.specTop / 100 * H) + 'px', visibility: 'visible' });
   const cw = W * P.ringW; FAN = { x: W / 2, y: H * .52 + 40, s: cw / FR.w, R: cw * P.ringR, step: 360 / DECK.length };
+  // card titles stay on one line: a long one ("Headaches & Migraines") shrinks just enough to fit its card
+  for (const d of DECK) { const tt = d.f.querySelector('.tt'); tt.style.fontSize = ''; if (tt.scrollWidth > tt.clientWidth) tt.style.fontSize = (20 * tt.clientWidth / tt.scrollWidth).toFixed(2) + 'px'; }
   FOC.s = W * P.focW / FR.w;
   focDots.style.top = (H * P.focY + FR.h * FOC.s / 2 + 20) + 'px';   // the dots sit under the open card
   sizeArt();
+  FOIL = Math.ceil(Math.hypot(FR.w, FR.h) * 1.08 + FR.w * .25); for (const d of DECK) Object.assign(d.hfe.style, { width: FOIL + 'px', height: FOIL + 'px' });
   // thickness: faces at ±half, silver slices in between (CSS .sl; the hot spot follows each card's turn via --ex)
   const th = P.cardThick, hz = th / 2;
   for (const d of DECK) {
@@ -550,7 +565,7 @@ let G = null, shineO = 0, GRAIN_URL = '';
   for (let i = 0; i < d.data.length; i += 4) { const v = 96 + Math.random() * 64 | 0; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
   x.putImageData(d, 0, 0); const u = `url(${c.toDataURL()})`; document.getElementById('grainL').style.backgroundImage = u; document.getElementById('pgrain').style.backgroundImage = u; GRAIN_URL = u;
   // a softer tile (half the contrast ≈ the old .45 overlay) baked into the deck fronts' own background: painted once, free per frame
-  for (let i = 0; i < d.data.length; i += 4) { const v = 112 + Math.random() * 32 | 0; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; }
+  for (let i = 0; i < d.data.length; i += 4) { const s = Math.random() * 2 - 1; d.data[i] = d.data[i + 1] = d.data[i + 2] = s > 0 ? 255 : 0; d.data[i + 3] = Math.abs(s) * 30 | 0; }
   x.putImageData(d, 0, 0); document.getElementById('deckLay').style.setProperty('--grain', `url(${c.toDataURL()})`); }
 function glInit() {
   if (!gl) { fig.classList.add('noGL'); return; }
@@ -648,14 +663,14 @@ const RING = { rot: 0, sc: 0, doneAt: 9, live: false, drag: null, last: -1e9, sn
 addEventListener('pointerdown', e => {
   if (e.target.closest('.sheet,.menu,.lp,.lp-btn')) return;
   if (FOC.on) { if (FOC.e > .98) { FOC.drag = { x: e.clientX, y: e.clientY, p: FOC.pos, on: false, t: performance.now() }; FOC.snap?.kill(); } return; }
-  if (!RING.live) return; RING.drag = { x: e.clientX, y: e.clientY, r: RING.rot, on: false }; RING.snap?.kill();
+  if (!RING.live && !RING.tapOK) return; RING.drag = { x: e.clientX, y: e.clientY, r: RING.rot, on: false }; RING.snap?.kill();
 });
 addEventListener('pointermove', e => {
   const f = FOC.drag;
-  if (f) {                    // focus: sideways flips through the cards (rubber band past the ends); down closes
+  if (f) {                    // focus: sideways flips through the cards (it loops); down closes
     const dx = e.clientX - f.x, dy = e.clientY - f.y;
     if (!f.on && Math.hypot(dx, dy) > 8) f.on = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
-    if (f.on === 'x') { let p = f.p - dx / (W * P.focGap); if (p < 0) p *= .3; if (p > DECK.length - 1) p = DECK.length - 1 + (p - DECK.length + 1) * .3; FOC.pos = p; }
+    if (f.on === 'x') FOC.pos = f.p - dx / (W * P.focGap);   // the strip loops: after 10 comes 01, no ends
     return;
   }
   const d = RING.drag; if (!d) return;
@@ -668,9 +683,14 @@ const ringUp = e => {
   if (f) {
     FOC.drag = null; const dx = e.clientX - f.x, dy = e.clientY - f.y;
     if (f.on === 'x') {       // a flick counts: fast short swipes still move one card
-      const v = dx / Math.max(1, performance.now() - f.t), to = clamp(Math.round(FOC.pos - (Math.abs(v) > .5 ? Math.sign(v) * .5 : 0)), 0, DECK.length - 1);
-      FOC.snap = gsap.to(FOC, { pos: to, duration: .8, ease: 'land', onComplete: () => { FOC.cur = to; } }); FOC.cur = to;
-    } else if (f.on === 'y' ? dy > 60 : !hitFocus(e.clientX, e.clientY)) closeFocus();   // swipe down, or tap outside the card
+      const v = dx / Math.max(1, performance.now() - f.t);
+      focusGo(Math.round(FOC.pos - (Math.abs(v) > .5 ? Math.sign(v) * .5 : 0)));
+    } else if (f.on === 'y') { if (dy > 60) closeFocus(); }   // swipe down (= scroll up) goes back to the ring
+    else {                    // a tap: on a side card → go to it; above or below the open card → back to the ring
+      const r = DECK.find(d => d.ci === FOC.cur).el.getBoundingClientRect(), x = e.clientX, y = e.clientY;
+      if (y >= r.top && y <= r.bottom) { if (x > r.right) focusGo(FOC.cur + 1); else if (x < r.left) focusGo(FOC.cur - 1); }
+      else closeFocus();
+    }
     return;
   }
   const d = RING.drag; RING.drag = null; if (!d) return;
@@ -678,7 +698,11 @@ const ringUp = e => {
   const st = 360 / DECK.length;
   RING.snap = gsap.to(RING, { rot: Math.round(RING.rot / st) * st, duration: .9, ease: 'power3.out' }); RING.last = performance.now() / 1000;
 };
-addEventListener('pointerup', ringUp); addEventListener('pointercancel', e => { FOC.drag = null; RING.drag = null; }); const t0 = performance.now() / 1000;
+addEventListener('pointerup', ringUp);
+addEventListener('pointercancel', () => { if (FOC.drag?.on === 'x') focusGo(Math.round(FOC.pos)); FOC.drag = null; RING.drag = null; });
+// scrolling up while a card is open brings back the ring (the page itself is held still while open)
+addEventListener('wheel', e => { if (FOC.on && !FOC.closing && FOC.e > .5 && e.deltaY < -2) closeFocus(); }, { passive: true });
+const t0 = performance.now() / 1000;
 
 // ---------- focus: tap a ring card → it comes to you and clears up (time-based, not scroll) ----------
 // FOC.e 0 → 1: the tapped card flies from its ring place to the centre, its dots resolve into the clear photo; the rest of
@@ -691,14 +715,25 @@ function hitRing(x, y) {      // the nearest facing card under the finger
     if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom && z > bz) { bz = z; best = d; } }
   return best;
 }
-function hitFocus(x, y) { const d = DECK.find(d => d.ci === FOC.cur), r = d.el.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }
+// the strip loops (01 follows 10): wrapD gives the short way round between two card positions
+const wrapD = x => { const n = DECK.length; return ((x % n) + n * 1.5) % n - n / 2; }, wrapI = x => ((Math.round(x) % DECK.length) + DECK.length) % DECK.length;
+function focusGo(to) {       // glide to a card on the strip (fast start, slow settle), the short way round
+  FOC.snap?.kill(); FOC.cur = wrapI(to); const target = FOC.pos + wrapD(to - FOC.pos);
+  FOC.snap = gsap.to(FOC, { pos: target, duration: .8, ease: 'land', onComplete: () => { FOC.pos = FOC.cur; } });
+}
 function openFocus(d) {
-  FOC.on = true; FOC.cur = d.ci; FOC.pos = d.ci; FOC.tw?.kill(); lenis.stop(); sizeArt(true);
+  FOC.on = true; FOC.closing = false; FOC.cur = d.ci; FOC.pos = d.ci; FOC.tw?.kill(); lenis.stop(); sizeArt(true);
+  document.documentElement.style.touchAction = 'none';    // the browser must not pan while open (it cancelled swipes)
   FOC.tw = gsap.to(FOC, { e: 1, duration: reduced ? 0 : P.focLen, ease: 'land' });
 }
 function closeFocus() {
-  FOC.snap?.kill(); FOC.pos = FOC.cur; FOC.tw?.kill();
-  FOC.tw = gsap.to(FOC, { e: 0, duration: reduced ? 0 : P.focLen, ease: 'land', onComplete: () => { FOC.on = false; sizeArt(false); lenis.start(); RING.last = performance.now() / 1000; } });
+  FOC.closing = true; FOC.snap?.kill(); FOC.pos = FOC.cur; FOC.tw?.kill();
+  // the card you were looking at is the one that faces you when the ring comes back: turn the ring (while it is still
+  // faded out) so that card's slot is at the front, the nearest way round; it then flies home to the front slot
+  const st = 360 / DECK.length, a = DECK.findIndex(d => d.ci === FOC.cur) * st;
+  RING.snap?.kill(); RING.rot = a + 360 * Math.round((RING.rot - a) / 360);
+  FOC.tw = gsap.to(FOC, { e: 0, duration: reduced ? 0 : P.focLen, ease: 'land', onComplete: () => {
+    FOC.on = false; FOC.closing = false; sizeArt(false); lenis.start(); RING.last = performance.now() / 1000; document.documentElement.style.touchAction = ''; } });
 }
 gsap.ticker.add(() => {
   const now = performance.now() / 1000, t = now - t0, dt = Math.min(.1, now - lastNow); lastNow = now;
@@ -766,7 +801,7 @@ gsap.ticker.add(() => {
   holo.style.setProperty('--hx', f2(60 + cam.x * 18) + '%'); holo.style.setProperty('--hy', f2(50 + cam.y * 14) + '%');
   fig.style.transform = `translate3d(calc(-50% + ${f2((FR.cx - W / 2) * k)}px),${f2((FR.bot - H) * k)}px,0) scale(${(mix(1, FR.k, k) * mix(P.photoFrom, 1, lz)).toFixed(4)})`;
   nameLay.style.transformOrigin = `${f2(mix(W / 2, PL.cx, k))}px ${f2(mix(NM.top, PL.cy, k))}px`;
-  nameLay.style.transform = `perspective(1100px) translate3d(${f2(-cam.x * P.parX * .6)}px,${f2(-cam.y * P.parY * .6 - u - bob2)}px,${f2(P.depth * .75 * k)}px) rotateY(${(k * P.cardRot * .45 + cam.x * P.parRot * .6).toFixed(3)}deg) scale(${mix(P.nameFrom, 1, lz).toFixed(4)})`;
+  nameLay.style.transform = `perspective(1100px) translate3d(${f2(-cam.x * P.parX * .6)}px,${f2(-cam.y * P.parY * .6 - u - bob2)}px,${f2(P.depth * .25 * k)}px) rotateY(${(k * P.cardRot * .45 + cam.x * P.parRot * .6).toFixed(3)}deg) scale(${mix(P.nameFrom, 1, lz).toFixed(4)})`;
   // ---------- the turnover (scrubbed): a flick, then slow motion; the ID card shows it is a deck; then the magician's fan ----------
   const scT = s / H, n = DECK.length, fcx = FR.l + FR.w / 2, fcy = FR.t + FR.h / 2;
   const cx0 = cam.x * P.parX * .7, cy0 = cam.y * P.parY * .7 - u - bob, ry0 = P.cardRot + cam.x * P.parRot, rx0 = 2.5 - cam.y * P.parRot * .6;
@@ -804,6 +839,7 @@ gsap.ticker.add(() => {
   } else { nameLay.style.opacity = ''; if (port.style.visibility) port.style.visibility = cardStage.style.visibility = ''; }
   const fanOn = p0.qa > 0;
   RING.live = scT >= fanDoneAt; RING.sc = scT; RING.doneAt = fanDoneAt;
+  RING.tapOK = scT >= P.turnAt + P.turnLen * .6;   // taps and swipes work once the cards have mostly landed (the ring looks formed well before the last card settles)
   if (scT < P.spinAt && !RING.drag) { const st = 360 / n, home = Math.round(RING.rot / 360) * 360; RING.rot += (home - RING.rot) * .06; }   // scrolled back above: eases home (no jump) so the throw replays the same
   // focus (time-based): fe 0 → 1 as a tapped card comes to you; the strip holds the cards you flip through once it is open
   const fe = FOC.on ? FOC.e : 0, nrm = a => ((a % 360) + 540) % 360 - 180;
@@ -815,25 +851,51 @@ gsap.ticker.add(() => {
     const pz = i === 0 ? p0 : pose(i);
     d.face = fanOn && Math.cos(pz.ry * Math.PI / 180) > -.05;             // only faces we can see get their art drawn
     d.far = pz.far; d.clr = 0;
-    let css = pz.css, op = 1, ryV = pz.ry, zi = pz.qa > 0 ? 1000 + Math.round(pz.z) : 100 - i;   // nearer cards on top once thrown
+    let css = pz.css, op = 1, ryV = pz.ry, zi = pz.qa > 0 ? 1000 + Math.round(pz.z) : 100 - i, fo = 0;   // nearer cards on top once thrown
     if (FOC.on) {
-      const dd = d.ci - FOC.pos, ad = Math.abs(dd);
-      if (d.ci === FOC.cur && fe < .999) {          // the card that travels: ring place ↔ centre, lifting toward you on the way
+      const dd = wrapD(d.ci - FOC.pos), ad = Math.abs(dd);
+      // closing: the two cards beside the front slot on the ring (the ring wraps: 10 sits beside 01) slide into their places
+      // from their own side instead of fading in; the rest of the ring fades back
+      const thI = nrm(i * FAN.step - RING.rot), rnb = FOC.closing && d.ci !== FOC.cur && Math.abs(Math.abs(thI) - FAN.step) < FAN.step * .5;
+      if (rnb && fe < .4) {
+        const o = { x: pz.x + Math.sign(thI) * W * .7 * (fe / .4), y: pz.y, z: pz.z, rz: pz.rz, ry: pz.ry, rx: pz.rx, sc: pz.sc };
+        css = css3(o);
+      } else if (rnb && ad >= 1.5) { op = 0; d.face = false; }   // a ring neighbour not on the strip waits out of sight
+      else if (d.ci === FOC.cur && fe < .999) {          // the card that travels: ring place ↔ centre, lifting toward you on the way
         const S = strip(dd), R = { x: pz.x, y: pz.y, z: pz.z, rz: nrm(pz.rz), ry: nrm(pz.ry), rx: pz.rx, sc: pz.sc }, o = {};
         for (const key in S) o[key] = mix(R[key], S[key], fe);
         o.z += Math.sin(Math.PI * fe) * 120;
         css = css3(o); ryV = o.ry; zi = 3000; d.clr = fe * (1 - Math.min(1, ad)); d.face = true; d.far = false;
-      } else if (fe >= .999 && ad < 1.5) {          // open: the strip you flip through; clearest at the centre
-        const S = strip(dd); css = css3(S); ryV = S.ry; zi = 3000 - Math.round(ad * 10); d.clr = 1 - Math.min(1, ad); d.face = true; d.far = false;
-      } else { op = 1 - fe; if (op < .01) d.face = false; }   // the rest of the ring fades back while one is open
+        fo = clamp((fe - .25) / .6);                // fe is already eased (fast start, slow end); a linear slice keeps that feel
+      } else if (ad < 1.5 && fe >= .4) {            // the strip you flip through; clearest at the centre; arrives already open.
+        // While opening, the neighbours enter from their own side (next from the right, previous from the left); closing mirrors it
+        const S = strip(dd), sl = fe >= .999 ? 0 : 1 - clamp((fe - .4) / .6);
+        S.x += Math.sign(dd) * W * .7 * sl;
+        css = css3(S); ryV = S.ry; zi = 3000 - Math.round(ad * 10); d.clr = 1 - Math.min(1, ad); d.face = true; d.far = false; fo = 1;
+      } else if (ad < 1.5) { op = 1 - fe / .4; if (op < .01) d.face = false; }   // neighbours first leave the ring (quickly)
+      else { op = 1 - fe; if (op < .01) d.face = false; }   // the rest of the ring fades back while one is open
     }
-    d.el.style.opacity = op.toFixed(3); d.el.style.transform = css; d.el.style.zIndex = zi;
+    d.el.style.opacity = 1; d.el.style.transform = css; d.el.style.zIndex = zi;
+    const ops = op.toFixed(3); if (ops !== d.ops) { d.ops = ops; d.el.style.setProperty('--op', ops); }   // fade the faces, keep the card 3D
+    // the open card makes room: the picture's window closes from the bottom (to the top half) and the picture drifts up more
+    // slowly than the window does (parallax); then the small line dither-fades in, in Bayer order, like the hero photo.
+    // Closing plays it back (fo follows the same fe). Throughout, the picture lags the card's turn a little (frame vs picture).
+    if (Math.abs(fo - (d.fo ?? -1)) > .002) { d.fo = fo; d.art.style.clipPath = fo > 0 ? `inset(0 0 ${(fo * 40).toFixed(2)}% 0 round 14px)` : ''; }
+    const ms = Math.round(clamp((fo - .4) / .6) * 16);
+    if (ms !== d.ms) { d.ms = ms; d.px.style.webkitMaskImage = d.px.style.maskImage = ms >= 16 ? 'none' : BAYER[ms]; }
+    // pictures whose subject is low in the frame (Children & Teens: sky in the middle) rise further, so the open window
+    // shows the bottom of the picture: its lower edge meets the window lower edge (window = top 60%; canvas scaled 1.06 → 43%)
+    const plx = clamp(-nrm(ryV) * .35, -14, 14), ply = -fo * (ART_LOW.has(d.ci) ? 43 : 12);
+    if (Math.abs(plx - (d.plx ?? -99)) > .3 || Math.abs(ply - (d.ply ?? -99)) > .1) { d.plx = plx; d.ply = ply; d.cv.style.transform = `translate3d(${f2(plx)}px,${ply.toFixed(2)}%,0) scale(1.06)`; }
     const exv = 50 + Math.sin(ryV * Math.PI / 180) * 55;                  // silver edge: the hot spot follows the card's turn
     if (Math.abs(exv - (d.exv ?? -99)) > 1.5) { d.exv = exv; d.el.style.setProperty('--ex', f2(exv) + '%'); }   // repaint only when it has really moved
+    // front foil: turns with the card own turn (and a little with the camera); transform only, so it glides every frame
+    if (d.face) { const sr = Math.sin(ryV * Math.PI / 180), hr = ryV * .6 + cam.x * 12, hx = sr * FR.w * .12, hy = cam.y * FR.h * .04;
+      d.hfe.style.transform = `translate3d(${f2(hx - FOIL / 2)}px,${f2(hy - FOIL / 2)}px,0) rotate(${hr.toFixed(2)}deg)`; }
   });
   // the dots under the open card: the one you are on grows and turns navy, the rest stay small and grey; they follow the swipe
   focDots.style.opacity = fe.toFixed(3);
-  if (FOC.on) FDOTS.forEach((el, j) => { const a = Math.max(0, 1 - Math.abs(j - FOC.pos)), sz = (6 + 5 * a).toFixed(1) + 'px';
+  if (FOC.on) FDOTS.forEach((el, j) => { const a = Math.max(0, 1 - Math.abs(wrapD(j - FOC.pos))), sz = (6 + 5 * a).toFixed(1) + 'px';
     el.style.width = el.style.height = sz; el.style.background = `rgb(${[170, 180, 183].map((c, q) => Math.round(mix(c, NAVY[q], a))).join(',')})`; });
   specLay.style.opacity = (1 - fe).toFixed(3);
   drawArt(t);
