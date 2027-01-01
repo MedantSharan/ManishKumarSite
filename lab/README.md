@@ -4,7 +4,7 @@
 
 This folder is where the clinic site's new design is worked out, one fold at a time. Phone first, then desktop. The old site (the Colorlib "Medical Center" template in the repo root) stays untouched until the new folds are approved. Branch: `revamp`.
 
-The design language and the effects come from the curators' effects library, **IdeaVault** (`../../../../IdeaVault`, repo `MedantSharan/UIVault`). Its `CLAUDE.md`, `docs/DESIGN-PHILOSOPHY.md` and `docs/COLLABORATION.md` hold the rules and the curators' taste. Read them first.
+The design language and the effects come from the curators' effects library, **IdeaVault** (`../../../../IdeaVault`, repo `MedantSharan/UIVault`). Its `docs/DESIGN-PHILOSOPHY.md` holds the curators' generic taste. **This site's own rules are in [../DESIGN.md](../DESIGN.md) and its to-do list is in [../TODO.md](../TODO.md).** Read both first.
 
 ## Run it
 From the repo root, serve the folder statically. We use IdeaVault's server on port 5174:
@@ -59,15 +59,8 @@ Curators' preferred v3 settings (2026-12-31), to become the defaults:
 
 The ⚙ panel has every number, and a live scroll readout (bottom-left) so the curators can say "at .3 screens do X".
 
-## Design rules for this site
-- **Palette = the original logo** (`assets/img/logo/logo.png`): bg `#f1f0eb`, navy `#081339`, deep blue `#0f2d4f`, teal `#0d758f`, light teal `#0e95ad`, pale `#93c9d3`, ice `#cbf4f9`. Leaf `#769747` and sun `#e6b818` are **accents only**. Nothing escapes the palette, and it is fixed: no new colours unless the curators say so.
-- **The grid is the rule.** Change happens through the dot field; dots for motion, grain and print screen for photos. No smooth swipes or colour fades as the style.
-- **Everything is layered; everything has parallax.** The layer order is field → back title → photo → front text. Overlap is intentional (the title sits behind his head).
-- **Contrast by ground.** Text on the light ground is darker; text over the dark coat is lighter.
-- **Nothing snaps.** Every change, including blend modes, eases in with the movement.
-- **The dot field never ends.** It runs under the whole page, and each fold has its own motion (drops in the hero, a noisy sine in About…).
-- **Tactile controls in the flow.** Nothing is stuck frontmost except the nav.
-- Clean, serene, with a "wow". Normal people from Bihar use it on phones: plain words, not narrative-heavy.
+## Design rules
+They are in [../DESIGN.md](../DESIGN.md).
 
 ## Fold 2 and the start of Fold 3, as built (2026-12-31, v4)
 Fold order: **1 hero** (done) → **2 About / trust** (done) → **3 What we treat** (ring built; art, sheets and copy open) → **4 Clinic gallery** (not started).
@@ -113,35 +106,7 @@ Every number below is a ⚙ panel param, **in screens of scroll** (1 screen = on
 - Uiverse "Holographic ticket" by dexter-st (MIT; credit kept in `hero4.html`); simeydotme/pokemon-cards-css for the glare.
 
 ### Open
-1. **Card art: done (2027-01-01).** The curators' ten images (`assets/img/conditions/`) are drawn as a breathing dot screen (⚙ "card art").
-2. **Tap a card (focus), first version built (2027-01-01):** the card comes to you and its dots clear into the photo; swipe sideways through all ten; swipe down or tap outside to close (the mirror). No buttons yet; proof copy per condition still to come.
-   - **To do:** the grey dots under the open card vanish on the dither background. Make them very rounded squares (not circles), give them a slight outline, and adjust the colour so they read.
-3. **Copy: signed off (2027-01-01):** the ten conditions and "25+ years" are fine.
-4. **Fold 4, clinic gallery:** a 3DCarousel ring, one ring, every card different, reached by scrolling up out of the treat ring.
-5. **Where the ring settles** (open question D): judge once the art is in.
-6. **Desktop layout** (everything so far is phone-first).
-
-## Lessons for whoever picks this up next
-**How the curators direct**
-- **Quick fix** means: change just that, now, and reply briefly. **Discuss** means: say back what you understood and wait.
-- They speak in **screens of scroll** and read the HUD, so keep it on and expose new boundaries as params.
-- **Sketches are specs:** read every stroke. When the words and the sketch disagree, ask.
-- **Edit `hero4.*` in place;** git keeps the history.
-
-**Their taste on this site**
-- **All motion that follows scroll is scrubbed.** Only idle life (float, drift, ripples, ring cruise) runs on time.
-- **Big moves:** a fast flick, then a slow-motion glide.
-- **Continuity:** things exist before they're revealed (the deck behind the card), and one object becomes the next.
-- **Texture comes with the change:** grain, gloss and foil crossfade in with the card, never before.
-- **The palette is fixed.** If unsure, go monochrome in the field's own colour. The preloader logo is exactly that: dots the same colour as the field, only their size draws the shape, sitting still at the ripple's epicentre, with no pulse and no extra colour.
-- **Matte card, calm glossy plate.** Glare is a soft hot spot following the tilt; sliding stripes read as artificial, strong foil as "disco".
-- **Keep what they liked** when fixing something else (v2's camera and logo were lost once and missed).
-
-**Pitfalls in this code**
-- **Hide text until its start state is set,** or it flashes before the preloader.
-- **3D layers:** check `z-index` and `perspective` per stage and set `backface-visibility`. The deck layer sits under the card but above the field because of DOM order.
-- **No `//` comments inside one-line loops** (it once swallowed code). Run `node tools/check.mjs <url>` (in IdeaVault) after every change, for JS errors only. The curators do the visual checks.
-- **Blend modes:** never fade a plain copy against a `difference` copy unevenly (it turned green). Ramp the tint instead.
+See [../TODO.md](../TODO.md).
 
 ## Done from the 2026-12-31 plan (now in v4)
 1. **Hero polish.** Lava zone around the doctor: thicker liquid, so ripples slow and stretch there; denser dots; a glow in lighter palette shades, leaf and yellow.
@@ -155,5 +120,5 @@ Every number below is a ⚙ panel param, **in screens of scroll** (1 screen = on
    - It sticks on the left while "Calm, private care / for the mind." rises from below, centred, and slides right line by line beside the frame.
    - The field changes to a calm noisy sine wave for this fold.
 
-## Old-site facts to fix later
-PIN code is 800020 (the old site says 80020). The HealthPlix helpline link dials the clinic. The support mailto opens the clinic's own email. Testimonial names show "�". The social links go to `#`. There are no clinic hours anywhere. Hours, WhatsApp and Facebook are to be confirmed with the clinic.
+## Old-site facts
+See [../TODO.md](../TODO.md) (the Facts table).
