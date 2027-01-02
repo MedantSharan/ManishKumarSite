@@ -12,6 +12,7 @@
 //                     accents: leaf #769747 · sun #e6b818. Nothing else.
 import Lenis from './vendor/lenis.mjs';
 import { live, panel, clamp, mix, smooth, hex, tone3 } from './lab.js';
+import { MENU_S, glassMenu } from './glassmenu.js';   // the navbar + glass menu, shared by every page
 
 const gsap = window.gsap; gsap.registerPlugin(window.CustomEase);
 CustomEase.create('chande', 'M0,0 C0.625,0.05 0,1 1,1');
@@ -139,6 +140,11 @@ const S = {
   grain:     { v: .045, min: 0, max: .3, step: .005, g: 'photo' },
   duoC:      { v: 1.4, min: .2, max: 3, g: 'photo', h: 'duo-tone contrast while pixelating' },
 };
+Object.assign(S, MENU_S, {
+  // the navbar strip starts clean (the big title sits under it) and frosts up slowly with scroll (curators 2027-01-02)
+  navFrostAt:  { v: .35, min: 0, max: 2, step: .01, g: 'menu', h: 'navbar starts to frost at … screens of scroll' },
+  navFrostEnd: { v: 1.1, min: .1, max: 3, step: .01, g: 'menu', h: 'navbar fully frosted at … screens' },
+});
 const { P, DEF } = live(S);
 const $ = id => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -170,8 +176,9 @@ const tLine = i => [TCH[0][i], TCH[1][i]];
 const nameChars = [...nameEl.querySelectorAll('.cm > span')], subLine = subEl.querySelector('.m > span'), subChars = splitChars(subLine);
 const preSpans = document.querySelectorAll('#pre .m > span');
 gsap.set([...TCH.flat(2), ...nameChars, ...subChars, ...preSpans], { yPercent: 110 });
-$('menuDots').innerHTML = [0, 1, 2].flatMap(r => [0, 1, 2].map(c => `<circle cx="${2 + c * 8}" cy="${2 + r * 8}" r="1.9"/>`)).join('');
-const menuDots = [...$('menuDots').children]; gsap.set(menuDots, { scale: 0 });
+// the glass menu (glassmenu.js): frosted navbar strip, quynh.moe icon, the dither-stream pane. Scroll is held while it is open.
+const MENU = glassMenu({ P, button: $('menu'), current: 'Home', onOpen: () => lenis.stop(), onClose: () => { if (!FOC.on) lenis.start(); } });
+const menuDots = MENU.dots; gsap.set(menuDots, { scale: 0 });
 nameEl.style.transformOrigin = '50% 0'; subEl.style.transformOrigin = '50% 0';
 
 // About lines (Fold 2): words kept whole, every letter in its own roomy mask. Each line has one paused timeline:
@@ -648,7 +655,7 @@ addEventListener('pointermove', e => {
   if (drag && e.pointerId === drag.id) drag.dx = clamp((e.clientX - drag.x) / (innerWidth * .45), -1, 1);
 }, { passive: true });
 addEventListener('pointerdown', e => {
-  if (e.target.closest('.sheet,.menu,.lp,.lp-btn,#titleX')) return;
+  if (e.target.closest('.gm-content,.gm-pane,.menu,.lp,.lp-btn,#titleX')) return;
   if (e.pointerType !== 'mouse') drag = { id: e.pointerId, x: e.clientX, dx: 0 };
   drop(e.clientX, e.clientY, P.tapDrop);
   if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission && !gyro) DeviceOrientationEvent.requestPermission().catch(() => {});
@@ -661,7 +668,7 @@ let nextIdle = 0, readyAt = null, DECKC = null;
 // the ring: turns slowly on its own; a sideways swipe turns it and snaps the nearest card to the front
 const RING = { rot: 0, sc: 0, doneAt: 9, live: false, drag: null, last: -1e9, snap: null }; let lastNow = performance.now() / 1000;
 addEventListener('pointerdown', e => {
-  if (e.target.closest('.sheet,.menu,.lp,.lp-btn')) return;
+  if (e.target.closest('.gm-content,.gm-pane,.menu,.lp,.lp-btn')) return;
   if (FOC.on) { if (FOC.e > .98) { FOC.drag = { x: e.clientX, y: e.clientY, p: FOC.pos, on: false, t: performance.now() }; FOC.snap?.kill(); } return; }
   if (!RING.live && !RING.tapOK) return; RING.drag = { x: e.clientX, y: e.clientY, r: RING.rot, on: false }; RING.snap?.kill();
 });
@@ -794,7 +801,8 @@ gsap.ticker.add(() => {
   gloss.style.opacity = (shineO * .9).toFixed(3); grainL.style.opacity = (shineO * .55).toFixed(3);
   // glare hot spot rides the tilt (light from the upper left at rest), drifting a touch so it is never frozen
   gloss.style.setProperty('--gx', f2(38 + cam.x * 34 + Math.sin(t * .3) * 6) + '%'); gloss.style.setProperty('--gy', f2(26 + cam.y * 26) + '%');
-  if (P.hud === 'on') hud.textContent = `scroll ${sc_.toFixed(2)} screens  (${s | 0}px)\nsplit  ${(clamp(s / (H * P.splitEnd)) * 100) | 0}%\ndock   ${(clamp(s / (H * P.dockEnd)) * 100) | 0}%\ncard   ${(cardO * 100) | 0}%   blue ${(skinO * 100) | 0}%   shine ${(shineO * 100) | 0}%`;
+  const navF = smooth(P.navFrostAt, Math.max(P.navFrostAt + .01, P.navFrostEnd), sc_); MENU.setFrost(navF);
+  if (P.hud === 'on') hud.textContent = `scroll ${sc_.toFixed(2)} screens  (${s | 0}px)\nnav frost ${(navF * 100) | 0}%  (${P.navFrostAt}→${P.navFrostEnd})\nsplit  ${(clamp(s / (H * P.splitEnd)) * 100) | 0}%\ndock   ${(clamp(s / (H * P.dockEnd)) * 100) | 0}%\ncard   ${(cardO * 100) | 0}%   blue ${(skinO * 100) | 0}%   shine ${(shineO * 100) | 0}%`;
   hud.style.display = P.hud === 'on' ? '' : 'none';
   // parallax inside the card: the back lags him (he rides the camera forward, the card's back drifts against it)
   skinIn.style.transform = `translate3d(${f2(-cam.x * P.parX * .7)}px,${f2(-cam.y * P.parY * .7)}px,0)`;
@@ -948,20 +956,10 @@ gsap.ticker.add(() => {
   if (REV.appear > 0) drawCard(t);
 });
 
-// ---------- title takes you home; menu sheet ----------
+// ---------- title takes you home (the menu is glassmenu.js) ----------
 titleX.onclick = () => lenis.scrollTo(0, { duration: 1.6, easing: x => 1 - Math.pow(1 - x, 4) });
-const sheet = $('sheet'), scrim = $('scrim');
-function openSheet() { lenis.stop(); requestAnimationFrame(() => { sheet.classList.add('on'); scrim.classList.add('on'); }); }
-function closeSheet() { sheet.classList.remove('on'); scrim.classList.remove('on'); sheet.style.transform = ''; lenis.start(); }
-$('menu').onclick = openSheet;
-scrim.onclick = closeSheet; addEventListener('keydown', e => e.key === 'Escape' && closeSheet());
-let sd = null;
-sheet.addEventListener('pointerdown', e => { if (sheet.scrollTop <= 0) sd = { y: e.clientY, dy: 0 }; });
-addEventListener('pointermove', e => { if (!sd) return; sd.dy = Math.max(0, e.clientY - sd.y); sheet.style.transition = 'none'; sheet.style.transform = `translateY(${sd.dy}px)`; });
-addEventListener('pointerup', () => { if (!sd) return; sheet.style.transition = ''; if (sd.dy > 90) closeSheet(); else sheet.style.transform = ''; sd = null; });
-
 // ---------- boot ----------
 glInit(); layout(); load();
 addEventListener('resize', () => layout());
 // only what is still being worked on; every other group is decided (the values above are the approved ones)
-panel(S, DEF, { title: 'hero v4', actions: { replay: () => location.reload() }, onChange: () => layout(), groups: ['focus', 'landing', 'deck', 'card art'] });
+panel(S, DEF, { title: 'hero v4', actions: { replay: () => location.reload() }, onChange: k => { layout(); MENU.onParam(k); }, groups: ['menu', 'focus', 'landing', 'deck', 'card art'] });

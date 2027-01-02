@@ -15,6 +15,10 @@ Update this file whenever the curators settle something about this site.
 - **Content** (photos, art, the field, maps, video) is made of **dots**: the dot field, print screens, dither reveals.
 - **UI and HUD** (nav, menu, buttons, tickets, overlays) are **light, frosty glass**.
 - The glass must be lightweight. Make the frost from the field's own dots rather than `backdrop-filter`, which is heavy on phones.
+  - *Update 2027-01-02:* the curators chose plain frosted glass: a real blur (`backdrop-filter`, about 10 px) with a light ice tint. It is measured on a real phone in the smoothness pass.
+- **The logo is the "Mind & Behaviour" title text** that docks top-left in the navbar, not the round image logo (curators, 2027-01-02). It sits on the frosted strip, sharp.
+- **The navbar is a full-width strip of colourless frost.** It is invisible on the empty background and hazy wherever something passes under it. The menu button is top-right. The menu is `lab/glassmenu.js`, shared by every page.
+- **The dither motif in UI:** panels such as the menu end in a row of big overlapping circles, never a straight edge, with circles streaming out of it in step, shrinking as they go.
 
 ## Palette and type
 - **The palette comes from the original logo** (`assets/img/logo/logo.png`) and is fixed:

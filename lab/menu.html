@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f1f0eb">
+<title>Lab · glass menu · Mind and Behaviour Clinic</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap">
+<style>
+  /* Glass menu bench: the menu itself is lab/glassmenu.js (shared with hero4 and the pages). This page is only a stand-in
+     page with a field to try it on. */
+  :root{--bg:#f1f0eb;--navy:#081339;--deep:#0f2d4f;--teal:#0d758f;--teal2:#0e95ad;--pale:#93c9d3;--ice:#cbf4f9;
+    --blur:10px;--sat:1.4;--tint:rgba(203,244,249,.42);--tile:16px;--tileA:.16;--tileR:80%;--nh:60px;--logo:40px;
+    --disable:rgba(8,19,57,.3)}
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--navy);font-family:'Satoshi',system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+  button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+  #field{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+
+  /* ---- stand-in page, so the frost has something to show ---- */
+  main{position:relative;z-index:1;padding:110px 20px 40vh}
+  main h1{font:400 clamp(54px,17vw,120px)/.92 'Anton';margin:0 0 18px;text-transform:uppercase}
+  main .ph{width:min(78vw,420px);display:block;margin:0 auto 24px}
+  main p{font-size:17px;line-height:1.5;max-width:34ch;margin:0 0 20px}
+  main .blk{background:var(--navy);color:var(--ice);border-radius:18px;padding:26px 20px;margin:28px 0;font:400 44px/1 'Anton';text-transform:uppercase}
+  main .blk small{display:block;font:500 13px/1.4 'Satoshi';text-transform:none;color:var(--pale);margin-top:10px}
+  main .arts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:24px 0}
+  main .arts img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:14px;display:block}
+
+  /* the logo is the "Mind & Behaviour" title text (curators 2027-01-02), sharp on the strip; hero4 docks it here */
+  .brand{position:fixed;z-index:44;left:16px;top:calc(14px + env(safe-area-inset-top));font:400 15px/.95 'Anton';text-transform:uppercase;color:var(--navy);text-decoration:none}
+  .menu{position:fixed;z-index:45;right:10px;top:calc(8px + env(safe-area-inset-top));width:44px;height:44px;border:0;background:none;display:grid;place-items:center;cursor:pointer;padding:0}
+  .menu svg{width:20px;height:20px;overflow:visible}
+  .menu rect{fill:var(--navy)}
+</style>
+</head>
+<body>
+<canvas id="field"></canvas>
+
+<main>
+  <h1>Dr. Manish<br>Kumar</h1>
+  <img class="ph" src="../assets/img/hero/doctor_front_ai_nobg.webp" alt="">
+  <p>Stand-in page for the glass menu lab. Scroll: whatever passes under the top strip goes hazy. Then open the menu, top-right.</p>
+  <div class="blk">25+ years<small>a dark block, so the frost has contrast to work on</small></div>
+  <div class="arts">
+    <img src="../assets/img/conditions/01-depression.png" alt=""><img src="../assets/img/conditions/02-addiction.png" alt="">
+    <img src="../assets/img/conditions/03-sleep.png" alt=""><img src="../assets/img/conditions/04-headache.png" alt="">
+  </div>
+  <p>Mind and Behaviour Clinic, Kankarbagh, Patna. Morning 10–12, evening 5–8.</p>
+</main>
+
+<a class="brand" href="#">Mind &amp;<br>Behaviour</a>
+<button class="menu" id="menu" aria-label="Menu"><svg viewBox="0 0 20 20"></svg></button>
+
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/CustomEase.min.js"></script>
+<script type="module" src="menu.js"></script>
+</body>
+</html>

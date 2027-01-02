@@ -23,6 +23,7 @@ Every lab page has a ⚙ panel. **copy link** puts the current settings into a `
 | `hero2.html` + `hero2.js` (v2) | holographic card shader, orbit clouds, slot reels, 3D parallax scene | rejected: holographic "drama", static splatter dots, green clouds, a home-made slot machine (lines above letters, words breaking) |
 | `hero3.html` + `hero3.js` (v3) | measured motion: masked text rises, ripple field, title → navbar | "very good direction"; the base v4 grew from |
 | `hero4.html` + `hero4.js` (v4) | **current hero**: dither-logo preloader, v2 pixelation reveal, 3D split into an ID card | "Ooof very nice"; see below |
+| `glassmenu.js` (+ bench `menu.html`, `menu.js`) | **the navbar and glass menu, shared by every page** (2027-01-02): frosted strip, quynh.moe icon and timings, tint from the button, dither-stream edge. Its ⚙ group is "menu" | in hero4; curators tuning |
 | `lab.js` | shared tuning panel + `?p=` params + colour and ease utils | |
 | `vendor/` | GSAP 3.15, CustomEase, Lenis (copied, no install) | |
 
