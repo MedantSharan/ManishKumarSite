@@ -13,7 +13,8 @@
 import Lenis from './vendor/lenis.mjs';
 import { live, panel, clamp, mix, smooth, hex, tone3 } from './lab.js';
 import { MENU_S, glassMenu } from './glassmenu.js';   // the navbar + glass menu, shared by every page
-import { TR_S, initTransitions, arrived, TR, NEUTRAL, settleField } from './transition.js';   // page transitions, shared
+import { TR_S, initTransitions, arrived, TR, NEUTRAL, settleField, ditherTiles, DSTEPS } from './transition.js';
+import { dotPut, dotFlush, DOTS } from './dots.js';   // the field's dots, batched by colour (one fill per colour, not per dot)   // page transitions, shared
 // the field runs on wall time (as field.js on the other pages), so its drift carries on unbroken across a transition
 const CLK = (Date.now() % 1e7) / 1000 - performance.now() / 1000;
 
@@ -64,7 +65,34 @@ const S = {
   spinStart: { v: .2, min: 0, max: 1, step: .01, g: 'deck', h: 'its starting speed, share of the cruise' },
   ringSpin:  { v: 40, min: 10, max: 300, step: 5, g: 'deck', h: 's for one slow turn on its own' },
   ringDrag:  { v: .22, min: .05, max: 1, step: .01, g: 'deck', h: 'deg the ring turns per px of sideways swipe' },
-  fanHold:   { v: 1, min: 0, max: 4, step: .05, g: 'deck', h: 'screens the ring stays before the page moves on' },
+  fanHold:   { v: .42, min: 0, max: 4, step: .01, g: 'deck', h: 'screens the ring stays before the gallery starts (.42: it starts at 3.50 screens of scroll)' },
+  // Fold 4 gallery. Every "screens" value is counted from the end of the ring's hold (HUD: gallery +x.xx)
+  galExpand: { v: 1.2, min: .3, max: 3, step: .05, g: 'gallery', h: 'screens: the ring spins faster and opens out until only the front card is left' },
+  galSpin:   { v: 108, min: 0, max: 360, step: 6, g: 'gallery', h: 'deg of extra spin (36 = one more card passes)' },
+  galR:      { v: 6, min: 1, max: 12, step: .1, g: 'gallery', h: 'ring radius at the end, times its normal radius' },
+  galTextAt: { v: .75, min: 0, max: 3, step: .01, g: 'gallery', h: 'screens: "Gallery" starts rising at the bottom' },
+  galTextIn: { v: .45, min: .05, max: 1.5, step: .01, g: 'gallery', h: 'screens the letters take to rise' },
+  galTextY:  { v: .86, min: .5, max: .97, step: .01, g: 'gallery', h: 'where it rises: share of the screen height' },
+  lensBlur:  { v: 5, min: 0, max: 20, step: .5, g: 'gallery', h: 'px: frost inside the "Gallery" letters (the navbar\'s blur)' },
+  lensBright:{ v: 1.3, min: 1, max: 2, step: .05, g: 'gallery', h: 'the photo inside the letters: brightness' },
+  lensSat:   { v: 1.6, min: 1, max: 3, step: .05, g: 'gallery', h: 'the photo inside the letters: saturation' },
+  lensTint:  { v: .18, min: 0, max: .5, step: .01, g: 'gallery', h: 'a faint paper tint inside the letters (reads over flat areas)' },
+  lensEdge:  { v: .05, min: 0, max: 1, step: .05, g: 'gallery', h: 'a thin navy edge just inside each letter (keeps the word readable over bright, flat walls)' },
+  galTextFit:{ v: .78, min: .3, max: 1.2, step: .01, g: 'gallery', h: 'its width, share of the centre photo' },
+  galFlipAt: { v: 1.05, min: 0, max: 3, step: .01, g: 'gallery', h: 'screens: the front card\'s contents start dissolving into clinic1 (the page-transition dots)' },
+  galFlipLen:{ v: .8, min: .1, max: 2, step: .01, g: 'gallery', h: 'screens: the dissolve (first 60%), then the photo opens out to the centre (last 50%)' },
+  galCenterAt:{ v: 1.55, min: 0, max: 4, step: .01, g: 'gallery', h: 'screens: "Gallery" moves up onto the centre photo' },
+  galCenterLen:{ v: .4, min: .05, max: 1.5, step: .01, g: 'gallery' },
+  galEnterAt:{ v: .7, min: .1, max: 1, step: .05, g: 'gallery', h: 'the 8 photos around enter (timed, all at once) when the dissolve is this far done' },
+  galEnterT: { v: 1.4, min: .3, max: 3, step: .05, g: 'gallery', h: 's they take to glide in from off the screen (land ease)' },
+  galHold:   { v: .5, min: 0, max: 4, step: .05, g: 'gallery', h: 'screens the gallery stays before the page moves on' },
+  galCellW:  { v: .7, min: .4, max: 1, step: .01, g: 'gallery', h: 'photo width, share of the screen (theirs: 70%)' },
+  galCellH:  { v: .6, min: .3, max: 1, step: .01, g: 'gallery', h: 'photo height, share of the screen (theirs: 60%)' },
+  galGap:    { v: 32, min: 0, max: 80, step: 1, g: 'gallery', h: 'px between photos (theirs: 2rem)' },
+  galRad:    { v: 0, min: 0, max: 30, step: 1, g: 'gallery', h: 'px photo corner radius (0 = sharp)' },
+  galPar:    { v: .24, min: 0, max: .26, step: .01, g: 'gallery', h: 'sideways parallax: a photo drifts in its frame as it moves (the photo has 28% spare each side)' },
+  galParY:   { v: .12, min: 0, max: .14, step: .01, g: 'gallery', h: 'up/down parallax (16% spare)' },
+  galTapT:   { v: 1.2, min: .3, max: 3, step: .05, g: 'gallery', h: 's a tapped photo takes to come to the centre (land ease)' },
   morphLen:  { v: 1.9, min: .6, max: 4, step: .05, g: 'landing', h: 's: dots appear → full-resolution photo (the whole morph)' },
   zoomAt:    { v: .6, min: 0, max: .95, step: .01, g: 'landing', h: 'share of the morph when the zoom + titles start (they all land as it ends)' },
   landLen:   { v: 1.8, min: .4, max: 4, step: .05, g: 'landing', h: 's the zoom + titles take (long slow settle; most of it lands with the photo)' },
@@ -117,6 +145,7 @@ const S = {
   mqFrom:    { v: .3, min: 0, max: 1.5, step: .01, g: 'timing', h: 'screens of scroll: the banner lanes start sliding in from the card sides' },
   mqTo:      { v: .46, min: 0, max: 1.5, step: .01, g: 'timing', h: 'screens of scroll: banner settled' },
   shineTo:   { v: .42, min: 0, max: 1.5, step: .01, g: 'timing', h: 'screens of scroll: fully a card' },
+  dotMode:   { v: 'grouped', opts: ['grouped', 'original'], g: 'performance', h: 'field dots: grouped by colour (lighter), or exactly as before 2 Jan (compare the smoothness)' },
   hud:       { v: 'on', opts: ['on', 'off'], g: 'timing', h: 'live scroll numbers (bottom-left)' },
 
   backTop:   { v: 4.5, min: 0, max: 40, step: .5, g: 'layout', h: 'svh' },
@@ -247,6 +276,20 @@ function deckBacks() {        // the dither logo on every card back, monochrome 
   const svg = `<svg viewBox="${-s} ${-s} ${(D.cols + 1) * s} ${(D.rows + 1) * s}">` + D.dots.map(d => `<circle cx="${d[0] * s}" cy="${d[1] * s}" r="${(d[2] * s * .5).toFixed(2)}"/>`).join('') + '</svg>';
   deckLay.querySelectorAll('svg.lg').forEach(el => el.outerHTML = svg);
 }
+// ---------- Fold 4 gallery: the clinic photos, an endless grid (cells keyed by their grid place, never the same photo side by side) ----------
+const GIMG = [1, 2, 3, 4, 5, 6].map(n => `../assets/img/gallery/clinic${n}.jpg`);
+GIMG.forEach(u => { const im = new Image(); im.src = u; });
+const gIdx = (a, b) => (((a * 5 + b * 2) % 6) + 6) % 6;             // (0,0) = clinic1; neighbours across, down and diagonal all differ
+const galLay = $('galLay'), galT = $('galT'), galL = $('galL');
+const GCELL = [];                                                      // a 5×5 pool around the centre cell, reassigned as the grid pans
+for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
+  const el = document.createElement('div'); el.className = 'gcell'; el.innerHTML = '<i></i>'; galLay.append(el);
+  GCELL.push({ el, in: el.firstChild, pi: di + 2, pj: dj + 2, a: null, b: null, k: '' });   // a frame keeps its grid place (and photo) while it is on screen
+}
+const galChars = splitChars(galT.querySelector('.m > span'));
+gsap.set(galChars, { yPercent: 110 });
+const galTL = gsap.timeline({ paused: true }).to(galChars, { yPercent: 0, duration: P.textDur, ease: 'power3.out', stagger: P.charStag });   // the title's rise
+const GAL = { at: 9, x: 0, y: 0, tw: null, formed: false, C: null, tap: null, e: 0, want: 0, etw: null, on: null };
 // ---------- card art: the curators' images as a breathing, high-resolution dot screen ----------
 // One offscreen WebGL2 canvas draws every card that faces us, then copies into that card's own 2D canvas (one GL context for all ten).
 // Dots on a fine grid, sized by darkness. Breathing: a slow wave rolls across the image and the dots swell as it passes
@@ -398,7 +441,23 @@ function layout() {
   }
   // scroll length: About + the turnover + the fan + its hold; the deck lets go after that
   const fanEnd = P.turnAt + P.turnLen + (DECK.length - 1) * P.turnLag;
-  about.style.height = ((fanEnd + P.fanHold) * H) + 'px';
+  GAL.at = fanEnd + P.fanHold;
+  about.style.height = ((GAL.at + Math.max(P.galFlipAt + P.galFlipLen, P.galCenterAt + P.galCenterLen) + P.galHold) * H) + 'px';   // the ring, then the gallery, then the page moves on
+  galT.style.fontSize = '100px'; galT.style.fontSize = (100 * W * P.galCellW * P.galTextFit / Math.max(1, galT.querySelector('.w').offsetWidth)) + 'px';
+  GAL.th = galT.offsetHeight;
+  // the lens's mask: the word drawn into a canvas from the DOM letters' own places (same font, same spacing), once per layout
+  { const r0 = galT.getBoundingClientRect(), fsz = parseFloat(galT.style.fontSize), dp = Math.min(2, devicePixelRatio || 1);
+    const cv = document.createElement('canvas'); cv.width = Math.round(W * dp); cv.height = Math.max(1, Math.round(GAL.th * dp));
+    const x = cv.getContext('2d'); x.scale(dp, dp); x.font = `400 ${fsz}px Anton`; x.fillStyle = '#000'; x.textBaseline = 'alphabetic';
+    const m = x.measureText('G'), asc = m.fontBoundingBoxAscent ?? fsz * .9, dsc = m.fontBoundingBoxDescent ?? fsz * .25, base = (fsz - asc - dsc) / 2 + asc;
+    const ev = document.createElement('canvas'); ev.width = cv.width; ev.height = cv.height; const xe = ev.getContext('2d'); xe.scale(dp, dp); xe.font = x.font; xe.textBaseline = 'alphabetic';
+    xe.strokeStyle = `rgba(8,19,57,${P.lensEdge})`; xe.lineWidth = 2; xe.lineJoin = 'round';   // stroked on the outline: the mask keeps only its inner half (1 px)
+    for (const cm of galT.querySelectorAll('.cm')) { const r = cm.getBoundingClientRect(), ch = cm.textContent.toUpperCase(), lx = r.left - r0.left, ly = r.top - r0.top + base; x.fillText(ch, lx, ly); xe.strokeText(ch, lx, ly); }
+    const url = `url(${cv.toDataURL()})`, st = galL.style;
+    st.webkitMaskImage = st.maskImage = url; st.height = GAL.th + 'px';
+    st.backdropFilter = st.webkitBackdropFilter = `blur(${P.lensBlur}px) brightness(${P.lensBright}) saturate(${P.lensSat})`;
+    st.background = `url(${ev.toDataURL()}) 0 0 / 100% 100% no-repeat, rgba(241,240,235,${P.lensTint})`; }
+  for (const c of GCELL) Object.assign(c.el.style, { width: (W * P.galCellW) + 'px', height: (H * P.galCellH) + 'px' });
   for (const d of DECK) { Object.assign(d.el.style, { left: FR.l + 'px', top: FR.t + 'px', width: FR.w + 'px', height: FR.h + 'px' }); d.el.querySelectorAll('.gr').forEach(g => g.style.backgroundImage = GRAIN_URL); }
   Object.assign(sblock.style, { left: '24px', width: (W - 48) + 'px', top: (P.specTop / 100 * H) + 'px', visibility: 'visible' });
   const cw = W * P.ringW; FAN = { x: W / 2, y: H * .52 + 40, s: cw / FR.w, R: cw * P.ringR, step: 360 / DECK.length };
@@ -446,17 +505,19 @@ function sampleLogo() {
 }
 const cA = [0, 0, 0], cB = [0, 0, 0];
 function drawField(t, s, Z, fold) {
+  DOTS.mode = P.dotMode;
+  const p_grid = P.grid, p_fieldPar = P.fieldPar, p_wave = P.wave, p_width = P.width, p_alpha = P.alpha, p_restAlpha = P.restAlpha, p_swell = P.swell, p_decay = P.decay, p_lava = P.lava, p_lavaSpeed = P.lavaSpeed, p_glow = P.glow, p_speed = P.speed, p_noise = P.noise, p_sineAmp = P.sineAmp, p_sineSpeed = P.sineSpeed, p_weightReach = P.weightReach, p_weightAmp = P.weightAmp, p_lavaAlpha = P.lavaAlpha, p_dot = P.dot, p_logoFill = P.logoFill, p_lift = P.lift, p_lavaDense = P.lavaDense;   // params read once per frame (each P.x read is a Proxy call)
   fx.setTransform(dpr, 0, 0, dpr, 0, 0); fx.clearRect(0, 0, W, H);
-  const N = TR.N, st = P.grid, fs = s * P.fieldPar, oy = mix(-(fs % st), 0, N), ox = (W % st) / 2, k = 2 * Math.PI / P.wave, w2 = P.width * P.width;
+  const N = TR.N, st = p_grid, fs = s * p_fieldPar, oy = mix(-(fs % st), 0, N), ox = (W % st) / 2, k = 2 * Math.PI / p_wave, w2 = p_width * p_width;
   const cx = W / 2, cy = H / 2, maxR = Math.hypot(cx, cy), showR = smooth(0, 1, loadP) * (maxR + 160);
-  const baseA = mix(mix(P.alpha, P.restAlpha, rest), NEUTRAL.alpha, N), wt = Z.wt * (1 - N), swl = mix(P.swell, NEUTRAL.swell, N), live = drops.filter(d => t - d.t < P.decay * 3.5);
-  const zk = Z.k * P.lava * (1 - N), irx = 1 / Z.rx, iry = 1 / Z.ry, ls = P.lavaSpeed;
+  const baseA = mix(mix(p_alpha, p_restAlpha, rest), NEUTRAL.alpha, N), wt = Z.wt * (1 - N), swl = mix(p_swell, NEUTRAL.swell, N), live = drops.filter(d => t - d.t < p_decay * 3.5);
+  const zk = Z.k * p_lava * (1 - N), irx = 1 / Z.rx, iry = 1 / Z.ry, ls = p_lavaSpeed;
   const logoOn = LG.lc && LG.out < 1 && LG.fade > 0 && s < 2;
   // the glow: one soft pale ellipse under the zone
-  if (zk > .01 && P.glow > 0) {
+  if (zk > .01 && p_glow > 0) {
     fx.save(); fx.translate(Z.cx, Z.cy); fx.scale(Z.rx, Z.ry);
     const g = fx.createRadialGradient(0, 0, 0, 0, 0, 1.1);
-    g.addColorStop(0, rgba(PALE, .42 * P.glow * zk)); g.addColorStop(.5, rgba(ICE, .3 * P.glow * zk)); g.addColorStop(1, rgba(ICE, 0));
+    g.addColorStop(0, rgba(PALE, .42 * p_glow * zk)); g.addColorStop(.5, rgba(ICE, .3 * p_glow * zk)); g.addColorStop(1, rgba(ICE, 0));
     fx.fillStyle = g; fx.beginPath(); fx.arc(0, 0, 1.1, 0, 6.283); fx.fill(); fx.restore();
   }
   const zoneV = (x, y) => { if (zk <= 0) return 0; const u = (x - Z.cx) * irx, v = (y - Z.cy) * iry; return zk * (1 - smooth(.3, 1, u * u + v * v)); };
@@ -471,19 +532,19 @@ function drawField(t, s, Z, fold) {
     const gy = y + fs; let h = 0;
     if (fold < 1) for (const d of live) {
       const a = t - d.t; if (a < 0) continue;
-      const r = Math.hypot(x - d.x, gy - d.y), dr = r - a * P.speed;
-      h += d.A * Math.exp(-a / P.decay) * Math.exp(-dr * dr / w2) * Math.sin(dr * k) / (1 + r / 500);
+      const r = Math.hypot(x - d.x, gy - d.y), dr = r - a * p_speed;
+      h += d.A * Math.exp(-a / p_decay) * Math.exp(-dr * dr / w2) * Math.sin(dr * k) / (1 + r / 500);
     }
     const n = Math.sin(x * .011 + t * .33 + 1.7 * Math.sin(gy * .008 - t * .21)) * Math.sin(gy * .012 - t * .26 + 1.3 * Math.sin(x * .007 + t * .17));
     const V = zoneV(x, y);
-    let z = h * (1 - .7 * V) + P.noise * n * .6;
-    if (fold > 0) z = mix(z, P.sineAmp * (.6 * Math.sin(x * .016 + gy * .005 - t * P.sineSpeed + 1.3 * n) + .3 * n), fold);
+    let z = h * (1 - .7 * V) + p_noise * n * .6;
+    if (fold > 0) z = mix(z, p_sineAmp * (.6 * Math.sin(x * .016 + gy * .005 - t * p_sineSpeed + 1.3 * n) + .3 * n), fold);
     if (V > 0) z += V * lavaN(x, gy);
-    if (N > 0) { const nN = Math.sin(x * .011 + t * .33 + 1.7 * Math.sin(y * .008 - t * .21)) * Math.sin(y * .012 - t * .26 + 1.3 * Math.sin(x * .007 + t * .17)); z = mix(z, P.noise * nN * .6, N); }
+    if (N > 0) { const nN = Math.sin(x * .011 + t * .33 + 1.7 * Math.sin(y * .008 - t * .21)) * Math.sin(y * .012 - t * .26 + 1.3 * Math.sin(x * .007 + t * .17)); z = mix(z, p_noise * nN * .6, N); }
     // the card weighs on the ground: wide slow rings from its edges, bigger and more accented dots near it
     let wp = 0;
     if (wt > 0) { const ddx = Math.max(Math.abs(x - Z.wx) - Z.whw, 0), ddy = Math.max(Math.abs(y - Z.wy) - Z.whh, 0), dd = Math.sqrt(ddx * ddx + ddy * ddy);
-      wp = wt * Math.exp(-dd / P.weightReach); z += wp * P.weightAmp * Math.sin(dd * .045 - t * 1.1); }
+      wp = wt * Math.exp(-dd / p_weightReach); z += wp * p_weightAmp * Math.sin(dd * .045 - t * 1.1); }
     rampInto(cA, RAMP, .35 + z * .55 + wp * .22);
     let a = clamp(baseA * (1 + .9 * z) * (1 + .9 * wp)) * vis;
     if (V > 0) {
@@ -491,29 +552,29 @@ function drawField(t, s, Z, fold) {
       const ak = V * smooth(.4, .95, z) * .35, ac = .5 + .5 * Math.sin(x * .013 + gy * .009 + t * .1);
       cB[0] += (LEAF[0] + (SUN[0] - LEAF[0]) * ac - cB[0]) * ak; cB[1] += (LEAF[1] + (SUN[1] - LEAF[1]) * ac - cB[1]) * ak; cB[2] += (LEAF[2] + (SUN[2] - LEAF[2]) * ac - cB[2]) * ak;
       cA[0] += (cB[0] - cA[0]) * V; cA[1] += (cB[1] - cA[1]) * V; cA[2] += (cB[2] - cA[2]) * V;
-      a = mix(a, clamp(P.lavaAlpha * (1 + .5 * z)) * vis, V);
+      a = mix(a, clamp(p_lavaAlpha * (1 + .5 * z)) * vis, V);
     }
-    let rad = Math.max(.15, P.dot * (1 + swl * z) * (1 + .25 * V) * (1 + .45 * wp));
-    if (lw > 0) { const q3 = lq * 3, rl = st * .56 * Math.sqrt(Math.min(1, lc * P.logoFill));   
+    let rad = Math.max(.15, p_dot * (1 + swl * z) * (1 + .25 * V) * (1 + .45 * wp));
+    if (lw > 0) { const q3 = lq * 3, rl = st * .56 * Math.sqrt(Math.min(1, lc * p_logoFill));   
       rad = mix(rad, rl, lw); }   // monochrome: same colour and strength as the field dots; only the dot size draws the shape
     if (a < .01) continue;
-    fx.fillStyle = rgba(cA, a);
-    fx.beginPath(); fx.arc(x, y - z * P.lift * (1 - lw), rad, 0, 6.283); fx.fill();   // logo dots sit still
+    dotPut(cA, a, x, y - z * p_lift * (1 - lw), rad);   // logo dots sit still
   }
+  dotFlush(fx);
   // denser dots inside the zone: a second grid offset by half a cell, fading in with the zone
-  if (zk > .02 && P.lavaDense > 0) {
+  if (zk > .02 && p_lavaDense > 0) {
     const x0 = Math.max(0, Z.cx - Z.rx), x1 = Math.min(W, Z.cx + Z.rx), y0 = Math.max(-st, Z.cy - Z.ry), y1 = Math.min(H + st, Z.cy + Z.ry);
     const bx = ox + st / 2, by = oy + st / 2;
     const xs = bx + Math.ceil((x0 - bx) / st) * st, ys = by + Math.ceil((y0 - by) / st) * st;
     for (let y = ys; y < y1; y += st) for (let x = xs; x < x1; x += st) {
-      const V = zoneV(x, y) * P.lavaDense; if (V < .06) continue;
+      const V = zoneV(x, y) * p_lavaDense; if (V < .06) continue;
       const vis = 1 - smooth(showR - 160, showR, Math.hypot(x - cx, y - cy)); if (vis <= 0) continue;
-      const gy = y + fs, z = V * lavaN(x, gy) + P.noise * .3 * Math.sin(x * .011 + t * .33) * Math.sin(gy * .012 - t * .26);
+      const gy = y + fs, z = V * lavaN(x, gy) + p_noise * .3 * Math.sin(x * .011 + t * .33) * Math.sin(gy * .012 - t * .26);
       rampInto(cB, LRAMP, .45 + z * .6);
-      const a = clamp(P.lavaAlpha * .85 * V * (1 + .5 * z)) * vis; if (a < .01) continue;
-      fx.fillStyle = rgba(cB, a);
-      fx.beginPath(); fx.arc(x, y - z * P.lift, Math.max(.15, P.dot * .85 * (1 + P.swell * z)), 0, 6.283); fx.fill();
+      const a = clamp(p_lavaAlpha * .85 * V * (1 + .5 * z)) * vis; if (a < .01) continue;
+      dotPut(cB, a, x, y - z * p_lift, Math.max(.15, p_dot * .85 * (1 + p_swell * z)));
     }
+    dotFlush(fx);
   }
 }
 
@@ -700,7 +761,7 @@ const ringUp = e => {
     if (f.on === 'x') {       // a flick counts: fast short swipes still move one card
       const v = dx / Math.max(1, performance.now() - f.t);
       focusGo(Math.round(FOC.pos - (Math.abs(v) > .5 ? Math.sign(v) * .5 : 0)));
-    } else if (f.on === 'y') { if (dy > 60) closeFocus(); }   // swipe down (= scroll up) goes back to the ring
+    } else if (f.on === 'y') { if (Math.abs(dy) > 60) closeFocus(); }   // a swipe up or down (a scroll either way) goes back to the ring
     else {                    // a tap: on a side card → go to it; above or below the open card → back to the ring
       const r = DECK.find(d => d.ci === FOC.cur).el.getBoundingClientRect(), x = e.clientX, y = e.clientY;
       if (y >= r.top && y <= r.bottom) { if (x > r.right) focusGo(FOC.cur + 1); else if (x < r.left) focusGo(FOC.cur - 1); }
@@ -715,8 +776,17 @@ const ringUp = e => {
 };
 addEventListener('pointerup', ringUp);
 addEventListener('pointercancel', () => { if (FOC.drag?.on === 'x') focusGo(Math.round(FOC.pos)); FOC.drag = null; RING.drag = null; });
-// scrolling up while a card is open brings back the ring (the page itself is held still while open)
-addEventListener('wheel', e => { if (FOC.on && !FOC.closing && FOC.e > .5 && e.deltaY < -2) closeFocus(); }, { passive: true });
+// scrolling (either way) while a card is open brings back the ring; the page scrolls on at once (it is held still only while open)
+addEventListener('wheel', e => { if (FOC.on && !FOC.closing && FOC.e > .5 && Math.abs(e.deltaY) > 2) closeFocus(); }, { passive: true });   // scrolling either way closes
+// Fold 4: tap a photo beside the centre → the grid glides so it comes to the centre (time-based, the land ease); endless
+addEventListener('pointerdown', e => { GAL.tap = GAL.formed && !FOC.on && !e.target.closest('.gm-content,.gm-pane,.menu,.lp,.lp-btn,#titleX') ? { x: e.clientX, y: e.clientY } : null; });
+addEventListener('pointerup', e => {
+  const tp = GAL.tap; GAL.tap = null; if (!tp || !GAL.formed || Math.hypot(e.clientX - tp.x, e.clientY - tp.y) > 8) return;
+  const C = GAL.C, fa = (e.clientX - C.x) / C.SX + GAL.x, fb = (e.clientY - C.y) / C.SY + GAL.y, a = Math.round(fa), b = Math.round(fb);
+  if (Math.abs(fa - a) * C.SX > C.CW / 2 || Math.abs(fb - b) * C.SY > C.CH / 2) return;   // the gap between photos
+  if (a === Math.round(GAL.x) && b === Math.round(GAL.y)) return;
+  GAL.tw?.kill(); GAL.tw = gsap.to(GAL, { x: a, y: b, duration: reduced ? 0 : P.galTapT, ease: 'land' });
+});
 const t0 = performance.now() / 1000;
 
 // ---------- focus: tap a ring card → it comes to you and clears up (time-based, not scroll) ----------
@@ -743,18 +813,19 @@ function openFocus(d) {
 }
 function closeFocus() {
   FOC.closing = true; FOC.snap?.kill(); FOC.pos = FOC.cur; FOC.tw?.kill();
+  lenis.start(); document.documentElement.style.touchAction = '';   // scroll is free the moment it closes (waiting for the card to land felt stuck)
   // the card you were looking at is the one that faces you when the ring comes back: turn the ring (while it is still
   // faded out) so that card's slot is at the front, the nearest way round; it then flies home to the front slot
   const st = 360 / DECK.length, a = DECK.findIndex(d => d.ci === FOC.cur) * st;
   RING.snap?.kill(); RING.rot = a + 360 * Math.round((RING.rot - a) / 360);
   FOC.tw = gsap.to(FOC, { e: 0, duration: reduced ? 0 : P.focLen, ease: 'land', onComplete: () => {
-    FOC.on = false; FOC.closing = false; sizeArt(false); lenis.start(); RING.last = performance.now() / 1000; document.documentElement.style.touchAction = ''; } });
+    FOC.on = false; FOC.closing = false; sizeArt(false); RING.last = performance.now() / 1000; document.documentElement.style.touchAction = ''; } });
 }
 gsap.ticker.add(() => {
   const now = performance.now() / 1000, t = now - t0, dt = Math.min(.1, now - lastNow); lastNow = now;
   // the ring starts turning while the cards are still floating in (spinAt), slowly, and speeds up to its cruise as it completes
   if (RING.sc >= P.spinAt && !RING.drag && !FOC.on && !RING.snap?.isActive() && now - RING.last > 2 && !reduced)
-    RING.rot += dt * 360 / P.ringSpin * mix(P.spinStart, 1, smooth(P.spinAt, RING.doneAt + .25, RING.sc));
+    RING.rot += dt * 360 / P.ringSpin * mix(P.spinStart, 1, smooth(P.spinAt, RING.doneAt + .25, RING.sc)) * (1 - smooth(GAL.at, GAL.at + P.galExpand * .5, RING.sc));   // the gallery's scroll spin takes over
   if (!entered && ARR) { loadP = 1; LG.fade = 0; $('pre').style.visibility = 'hidden'; if (ready) enter(); }
   else if (!entered) {
     const tp = clamp(t / P.minLoad), ep = tp < .5 ? 2 * tp * tp : 1 - Math.pow(-2 * tp + 2, 2) / 2;
@@ -811,7 +882,7 @@ gsap.ticker.add(() => {
   // glare hot spot rides the tilt (light from the upper left at rest), drifting a touch so it is never frozen
   gloss.style.setProperty('--gx', f2(38 + cam.x * 34 + Math.sin(t * .3) * 6) + '%'); gloss.style.setProperty('--gy', f2(26 + cam.y * 26) + '%');
   const navF = smooth(P.navFrostAt, Math.max(P.navFrostAt + .01, P.navFrostEnd), sc_); MENU.setFrost(navF);
-  if (P.hud === 'on') hud.textContent = `scroll ${sc_.toFixed(2)} screens  (${s | 0}px)\nnav frost ${(navF * 100) | 0}%  (${P.navFrostAt}→${P.navFrostEnd})\nsplit  ${(clamp(s / (H * P.splitEnd)) * 100) | 0}%\ndock   ${(clamp(s / (H * P.dockEnd)) * 100) | 0}%\ncard   ${(cardO * 100) | 0}%   blue ${(skinO * 100) | 0}%   shine ${(shineO * 100) | 0}%`;
+  if (P.hud === 'on') hud.textContent = `scroll ${sc_.toFixed(2)} screens  (${s | 0}px)\nnav frost ${(navF * 100) | 0}%  (${P.navFrostAt}→${P.navFrostEnd})\nsplit  ${(clamp(s / (H * P.splitEnd)) * 100) | 0}%\ndock   ${(clamp(s / (H * P.dockEnd)) * 100) | 0}%\ncard   ${(cardO * 100) | 0}%   blue ${(skinO * 100) | 0}%   shine ${(shineO * 100) | 0}%\ngallery ${sc_ >= GAL.at ? '+' + (sc_ - GAL.at).toFixed(2) : (sc_ - GAL.at).toFixed(2)}  (ring ends at ${GAL.at.toFixed(2)}; text ${P.galTextAt} · turn ${P.galFlipAt} · centre ${P.galCenterAt} · side photos at ${(P.galEnterAt * 100) | 0}% of the dissolve)`;
   hud.style.display = P.hud === 'on' ? '' : 'none';
   // parallax inside the card: the back lags him (he rides the camera forward, the card's back drifts against it)
   skinIn.style.transform = `translate3d(${f2(-cam.x * P.parX * .7)}px,${f2(-cam.y * P.parY * .7)}px,0)`;
@@ -825,6 +896,15 @@ gsap.ticker.add(() => {
   // one throw: every card flies from its place in the stack straight to its place on the ring, trailing the one before it
   // (3DStackMotion's trail), twisting on the way; fast flick, then slow motion as it floats into the ring
   const fanDoneAt = P.turnAt + P.turnLen + (n - 1) * P.turnLag;
+  // Fold 4: past the ring's hold, scroll spins it faster (power2.inOut, so it lands with one card square to you) and opens
+  // its radius (slow, then faster) until the side cards have swung out of the screen
+  const gS = scT - GAL.at, gA = clamp(gS / P.galExpand), eS = gA < .5 ? 2 * gA * gA : 1 - Math.pow(-2 * gA + 2, 2) / 2, rStep = 360 / n;
+  const rEnd = Math.round((RING.rot + P.galSpin) / rStep) * rStep;   // stable once the time spin has stopped (gA ≥ .5)
+  const RR = RING.rot + P.galSpin * eS + smooth(.5, 1, gA) * (rEnd - RING.rot - P.galSpin), RAD = FAN.R * mix(1, P.galR, gA * gA);
+  const gFront = ((Math.round(rEnd / rStep) % n) + n) % n;             // the card that ends up facing you
+  // its contents dissolve into clinic1 in the page-transition dots (gD, on the transition's ease), then the photo opens out (gG)
+  const gFl = clamp((gS - P.galFlipAt) / P.galFlipLen), gD = clamp(gFl / .6), gDe = gD < .5 ? 2 * gD * gD : 1 - Math.pow(-2 * gD + 2, 2) / 2, gG = io3(clamp((gFl - .5) / .5));
+  const gH2 = gG;
   // card 01 (i = 0, id) rides the ID card's flip: his photo, then the shared back, then card 01's face forms as it turns on.
   // Cards 02–10 sit behind it in slots 1..9, backs to you, and turn the short way to their ring places.
   const pose = (i, id = i === 0) => {
@@ -832,13 +912,14 @@ gsap.ticker.add(() => {
     const qa = clamp((scT - P.turnAt - j * P.turnLag) / P.turnLen), ea = turnE(qa), sw = Math.sin(Math.PI * ea);
     const ryS = id ? ry0 : ry0 + 180, zS = -P.depth - j * Math.max(5, P.cardThick + 1);
     // end: its place on the ring (we stand outside it; its centre is away from us)
-    const th = ((i * FAN.step - RING.rot) % 360 + 540) % 360 - 180, tr = th * Math.PI / 180, tl = P.ringTilt * Math.PI / 180, back = FAN.R * (1 - Math.cos(tr));
+    const th = ((i * FAN.step - RR) % 360 + 540) % 360 - 180, tr = th * Math.PI / 180, tl = P.ringTilt * Math.PI / 180, back = RAD * (1 - Math.cos(tr));
     const front = 1 - smooth(0, FAN.step * .9, Math.abs(th));
-    const ex = FAN.x + FAN.R * Math.sin(tr) - fcx + cx0 * .5, ey = FAN.y - back * Math.sin(tl) - fcy + cy0 * .5 - front * 6 * (1 - Math.cos(t * 2.094)) / 2 * ea, ez = -back * Math.cos(tl);
+    const ex = FAN.x + RAD * Math.sin(tr) - fcx + cx0 * .5, ey = FAN.y - back * Math.sin(tl) - fcy + cy0 * .5 - front * 6 * (1 - Math.cos(t * 2.094)) / 2 * ea, ez = -back * Math.cos(tl);
     // turn: card 01 flips right over with his card (photo → back → its face); 02–10 turn the short way from their backs
-    const th0 = ((i * FAN.step) % 360 + 540) % 360 - 180, base = id ? 360 : (th0 < 0 ? th0 + 360 : th0), ryE = base - RING.rot;   // continuous while the ring turns
+    const th0 = ((i * FAN.step) % 360 + 540) % 360 - 180, base = id ? 360 : (th0 < 0 ? th0 + 360 : th0), ryE = base - RR;   // continuous while the ring turns
     const x = mix(cx0, ex, ea), y = mix(cy0, ey, ea) - sw * H * .07, z = mix(zS, ez, ea) + sw * P.turnLift * (1 - j / (n * 1.6));
-    const rz = P.turnSpin * ea, ry = mix(ryS, ryE, ea) + cam.x * P.parRot * (.6 + .4 * (1 - ea)), rx = mix(rx0, -P.ringTilt * .5, ea) - sw * 16 - cam.y * P.parRot * .5;
+    const fk = i === gFront ? smooth(.3, 1, gA) : 0, ryR = mix(ryS, ryE, ea) + cam.x * P.parRot * (.6 + .4 * (1 - ea));
+    const rz = P.turnSpin * ea, ry = mix(ryR, Math.round(ryR / 360) * 360, fk), rx = mix(mix(rx0, -P.ringTilt * .5, ea) - sw * 16 - cam.y * P.parRot * .5, 0, fk);
     const sc = mix(1, FAN.s, ea);
     const ryT = mix(ryS, base, ea);                                  // the turnover alone, without the ring's spin
     const far = ea > .5 && Math.abs(th) > 75;                         // the back of the ring: small, edge-on, not worth drawing art for
@@ -855,8 +936,8 @@ gsap.ticker.add(() => {
     nameLay.style.opacity = (1 - smooth(0, .22, p0.qa)).toFixed(3);
   } else { nameLay.style.opacity = ''; if (port.style.visibility) port.style.visibility = cardStage.style.visibility = ''; }
   const fanOn = p0.qa > 0;
-  RING.live = scT >= fanDoneAt; RING.sc = scT; RING.doneAt = fanDoneAt;
-  RING.tapOK = scT >= P.turnAt + P.turnLen * .6;   // taps and swipes work once the cards have mostly landed (the ring looks formed well before the last card settles)
+  RING.live = scT >= fanDoneAt && gS < 0; RING.sc = scT; RING.doneAt = fanDoneAt;
+  RING.tapOK = scT >= P.turnAt + P.turnLen * .6 && gS < 0;   // taps and swipes work once the cards have mostly landed (the ring looks formed well before the last card settles)
   if (scT < P.spinAt && !RING.drag) { const st = 360 / n, home = Math.round(RING.rot / 360) * 360; RING.rot += (home - RING.rot) * .06; }   // scrolled back above: eases home (no jump) so the throw replays the same
   // focus (time-based): fe 0 → 1 as a tapped card comes to you; the strip holds the cards you flip through once it is open
   const fe = FOC.on ? FOC.e : 0, nrm = a => ((a % 360) + 540) % 360 - 180;
@@ -892,6 +973,17 @@ gsap.ticker.add(() => {
       } else if (ad < 1.5) { op = 1 - fe / .4; if (op < .01) d.face = false; }   // neighbours first leave the ring (quickly)
       else { op = 1 - fe; if (op < .01) d.face = false; }   // the rest of the ring fades back while one is open
     }
+    if (gS > 0 && (!FOC.on || FOC.closing)) {
+      if (i !== gFront) { op *= 1 - smooth(.55, .95, gA); if (op < .01) d.face = false; }
+      else if (gG > 0) { op = 0; d.face = false; }   // the photo lies on it and opens out of it
+    }
+    // the front card's contents (art, title, number, lines, foil) dissolve in the transition dots; the card itself stays
+    const mi = i === gFront && gS > 0 && (!FOC.on || FOC.closing) ? Math.round(gDe * DSTEPS) : 0;
+    if (mi !== (d.mi || 0)) {
+      d.mi = mi; d.cont ||= [...d.f.querySelectorAll('.art,.tt,.no,.tx,.hf,.hg')];
+      const TL = ditherTiles(P.grid), ts = (P.grid * 4 / FAN.s).toFixed(2) + 'px';   // the card is scaled by FAN.s: same dot size on screen
+      for (const el of d.cont) { const st = el.style; st.maskImage = st.webkitMaskImage = mi ? TL[mi] : ''; st.maskSize = st.webkitMaskSize = mi ? `${ts} ${ts}` : ''; st.maskRepeat = st.webkitMaskRepeat = mi ? 'repeat' : ''; }
+    }
     d.el.style.opacity = 1; d.el.style.transform = css; d.el.style.zIndex = zi;
     const ops = op.toFixed(3); if (ops !== d.ops) { d.ops = ops; d.el.style.setProperty('--op', ops); }   // fade the faces, keep the card 3D
     // the open card makes room: the picture's window closes from the bottom (to the top half) and the picture drifts up more
@@ -919,6 +1011,73 @@ gsap.ticker.add(() => {
   { const gx = 40 + cam.x * 40, gy = 25 + cam.y * 30;                   // gloss spot: repaint the 20 faces only when it has really moved
     if (Math.abs(gx - (deckLay._gx ?? -99)) + Math.abs(gy - (deckLay._gy ?? -99)) > 1) { deckLay._gx = gx; deckLay._gy = gy; deckLay.style.setProperty('--gx', f2(gx) + '%'); deckLay.style.setProperty('--gy', f2(gy) + '%'); } }
   DECKC = fanOn ? { x: fcx + p0.x, y: fcy + p0.y } : null;
+  // ---------- Fold 4 gallery (scrubbed; the side photos' entry is timed) ----------
+  {
+    const CW = W * P.galCellW, CH = H * P.galCellH, SX = CW + P.galGap, SY = CH + P.galGap, Cx = W / 2, Cy = H / 2 - u;
+    // the 8 around enter all at once, time-based, once the dissolve is galEnterAt done; scrolled back above that, they leave
+    const want = gD >= P.galEnterAt ? 1 : 0;
+    if (want !== GAL.want) { GAL.want = want; GAL.etw?.kill(); GAL.etw = gsap.to(GAL, { e: want, duration: reduced ? 0 : want ? P.galEnterT : P.galEnterT * .6, ease: want ? 'land' : 'power2.in' }); }
+    const on = gD > 0;
+    GAL.formed = GAL.e >= 1 && gG >= 1 && u < H * .2; GAL.C = { x: Cx, y: Cy, CW, CH, SX, SY };
+    // scrolled back: the grid stays where you left it; only once the photo is gone again does it return to clinic1, unseen
+    if (!on && (GAL.x || GAL.y)) { GAL.tw?.kill(); GAL.x = GAL.y = 0; }
+    if (on !== GAL.on) { GAL.on = on; galLay.style.visibility = on ? '' : 'hidden'; }
+    const set = (c, k, v, f) => { if (c[k] !== v) { c[k] = v; f(v); } };   // write a style only when it really changes
+    if (on) {
+      const ra = Math.round(GAL.x), rb = Math.round(GAL.y), Hx = Cx + (ra - GAL.x) * SX, Hy = Cy + (rb - GAL.y) * SY;
+      // the centre photo: on the front card (same place, size, corners) → the centre cell, corners going sharp
+      const fp = pose(gFront), cw0 = FR.w * FAN.s, ch0 = FR.h * FAN.s;
+      const ccx = mix(fcx + fp.x, Hx, gG), ccy = mix(fcy + fp.y, Hy, gG), cwN = mix(cw0, CW, gG), chN = mix(ch0, CH, gG), rr = mix(22 * FAN.s, P.galRad, gG);
+      const fi = Math.round(gDe * DSTEPS), TL = ditherTiles(P.grid), T = P.grid * 4, md = (v, m) => ((v % m) + m) % m;
+      const spread = mix(1.9, 1, GAL.e);   // the side photos start off the screen and glide in to their places
+      for (const c of GCELL) {
+        // each frame holds the grid place ≡ its slot (mod 5) nearest the view, so as the grid glides only frames far off
+        // the screen (2.5 places away) take a new photo; the ones you see never swap (that swap was the flicker)
+        const a = c.pi + 5 * Math.round((GAL.x - c.pi) / 5), b = c.pj + 5 * Math.round((GAL.y - c.pj) / 5), key = a + ',' + b;
+        if (key !== c.k) { c.k = key; c.in.style.backgroundImage = `url(${GIMG[gIdx(a, b)]})`; }
+        const home = a === ra && b === rb, da = a - ra, db = b - rb, es = c.el.style;
+        if (home && (gG < 1 || fi < DSTEPS)) {   // only while it opens out of the card; once formed it moves like the rest
+          const it = ccy - chN / 2 - (Hy - CH / 2), il = ccx - cwN / 2 - (Hx - CW / 2), ib = CH - it - chN, ir = CW - il - cwN;
+          set(c, 'cp', `inset(${f2(it)}px ${f2(ir)}px ${f2(ib)}px ${f2(il)}px round ${f2(rr)}px)`, v => es.clipPath = v);
+          set(c, 'tf', `translate3d(${f2(Hx - CW / 2)}px,${f2(Hy - CH / 2)}px,0)`, v => es.transform = v);
+          set(c, 'it', `translate3d(${f2(-(Hx - Cx) * P.galPar)}px,${f2(-(Hy - Cy) * P.galParY)}px,0) scale(${mix(1.08, 1, gG).toFixed(4)})`, v => c.in.style.transform = v);
+          // clinic1 comes through in the same dots, on the field's grid (as the page transition)
+          set(c, 'mk', fi >= DSTEPS ? 'none' : TL[DSTEPS - fi], v => { es.maskImage = es.webkitMaskImage = v; es.maskSize = es.webkitMaskSize = T + 'px ' + T + 'px'; es.maskRepeat = es.webkitMaskRepeat = 'repeat'; });
+          set(c, 'mp', `${f2(md((W % P.grid) / 2 - P.grid / 2 - (Hx - CW / 2), T))}px ${f2(md(-P.grid / 2 - (Hy - CH / 2), T))}px`, v => es.maskPosition = es.webkitMaskPosition = v);
+          set(c, 'os', '1', v => es.opacity = v);
+          continue;
+        }
+        set(c, 'mk', 'none', v => { es.maskImage = es.webkitMaskImage = v; });
+        const x = Hx + da * SX * spread, y = Hy + db * SY * spread;
+        let o = GAL.e > 0 && (GAL.e >= 1 || (Math.abs(da) <= 1 && Math.abs(db) <= 1)) ? 1 : 0;
+        if (x + CW / 2 < -40 || x - CW / 2 > W + 40 || y + CH / 2 < -40 || y - CH / 2 > H + 40) o = 0;
+        set(c, 'os', String(o), v => es.opacity = v);
+        if (!o) continue;
+        set(c, 'cp', `inset(0 round ${P.galRad}px)`, v => es.clipPath = v);
+        set(c, 'tf', `translate3d(${f2(x - CW / 2)}px,${f2(y - CH / 2)}px,0)`, v => es.transform = v);
+        set(c, 'it', `translate3d(${f2(-(x - Cx) * P.galPar)}px,${f2(-(y - Cy) * P.galParY)}px,0)`, v => c.in.style.transform = v);   // parallax: the photo lags its frame
+      }
+      GAL.rect = { x: ccx, y: ccy, hw: cwN / 2, hh: chN / 2 };
+    }
+    // the field's weight: glides from where it sat (card 01's spot, unscaled card size) to the card that ends up facing you
+    // while the ring opens, then grows with the photo as it opens out of that card (one continuous path, no switch)
+    if (gS > 0) {
+      const fq = pose(gFront), fr = gH2 > 0 && GAL.rect ? GAL.rect : { x: fcx + fq.x, y: fcy + fq.y, hw: FR.w * FAN.s / 2, hh: FR.h * FAN.s / 2 };
+      const b0 = DECKC || { x: FR.cx, y: FR.t + FR.h / 2 - u }, bk = smooth(0, .6, gA);
+      GAL.w = { x: mix(b0.x, fr.x, bk), y: mix(b0.y, fr.y, bk), hw: mix(FR.w / 2, fr.hw, bk), hh: mix(FR.h / 2, fr.hh, bk) };
+    } else GAL.w = null;
+    // "Gallery": rises from its masks at the bottom, then moves onto the centre photo; it stays put while the grid pans
+    const pT = clamp((gS - P.galTextAt) / P.galTextIn), pC = io3(clamp((gS - P.galCenterAt) / P.galCenterLen));
+    if (Math.abs(pT - (GAL.pT ?? -1)) > .0005) { GAL.pT = pT; galTL.progress(pT); }
+    // it rises in navy over the paper; as it moves onto the photo it turns softly into the lens (frosted, brighter, richer photo)
+    const lk = pT > 0 ? smooth(.35, 1, pC) : 0;
+    set(GAL, 'tv', pT > 0 && lk < 1 ? '' : 'hidden', v => galT.style.visibility = v);
+    set(GAL, 'lv', lk > 0 ? 'visible' : 'hidden', v => galL.style.visibility = v);   // visible, not '': the stylesheet starts it hidden
+    set(GAL, 'to', (1 - lk).toFixed(3), v => galT.style.opacity = v);
+    set(GAL, 'lo', lk.toFixed(3), v => galL.style.opacity = v);
+    if (pT > 0) { const gy = mix(H * P.galTextY, Cy, pC) - GAL.th / 2;
+      set(GAL, 'ttf', `translate3d(${f2(cam.x * P.parX * .25)}px,${f2(gy + cam.y * P.parY * .25)}px,0)`, v => { galT.style.transform = v; galL.style.transform = v; }); }
+  }
   nameEl.style.transform = `translate3d(${f2(NM.dx * k)}px,${f2(NM.ny * k)}px,0) scale(${mix(1, NM.ns, k).toFixed(4)})`;
   subEl.style.transform = `translate3d(${f2(NM.dx * k)}px,${f2(NM.sy * k)}px,0) scale(${mix(1, NM.ss, k).toFixed(4)})`;
   plate.style.opacity = smooth(.35, 1, k).toFixed(3);
@@ -936,6 +1095,7 @@ gsap.ticker.add(() => {
   const fold = smooth(aboutTop - H * .7, aboutTop - H * .05, s);
   const Z = { cx: mix(W / 2, FR.cx, k), cy: mix(H * .6, FR.t + FR.h / 2, k) - u, rx: mix(W * .42, FR.w * .78, k), ry: mix(H * .36, FR.h * .66, k), k: lavaIn * (1 - .35 * fold),
     wt: smooth(P.weightFrom, Math.max(P.weightFrom + .01, P.weightTo), s / H), wx: DECKC ? DECKC.x : FR.cx, wy: DECKC ? DECKC.y : FR.t + FR.h / 2 - u - bob, whw: FR.w / 2, whh: FR.h / 2 };
+  if (GAL.w) Object.assign(Z, { wx: GAL.w.x, wy: GAL.w.y, whw: GAL.w.hw, whh: GAL.w.hh });
   // the photo's dots sit on the field's grid (only matters while it pixelates in, at the top)
   if (REV.lvl < STEPS) { const R = fig.getBoundingClientRect(), st = P.grid, fsy = s * P.fieldPar; gridOff = [(W % st) / 2 - R.left, -(fsy % st) - R.top]; }
 
@@ -952,7 +1112,8 @@ gsap.ticker.add(() => {
   }
   // Fold 3 title: scrubbed like the About lines (specAt + i·specGap → + specIn); it leaves with the fold (u)
   for (const L of SPEC) {
-    const pr = clamp((scr - P.specAt - L.i * P.specGap) / P.specIn);
+    const pin = clamp((scr - P.specAt - L.i * P.specGap) / P.specIn), pout = 1 - clamp((scr - GAL.at - .3 - (SPEC.length - 1 - L.i) * P.specGap * .5) / P.aboutOut);
+    const pr = Math.min(pin, pout);
     if (Math.abs(pr - L.pr) > .0005) { L.pr = pr; L.tl.progress(pr); }
   }
   specLay.style.transform = `translate3d(${f2(cam.x * P.parX * .3)}px,${f2(cam.y * P.parY * .3 - u)}px,0)`;
@@ -971,4 +1132,4 @@ titleX.onclick = () => lenis.scrollTo(0, { duration: 1.6, easing: x => 1 - Math.
 glInit(); layout(); load();
 addEventListener('resize', () => layout());
 // only what is still being worked on; every other group is decided (the values above are the approved ones)
-panel(S, DEF, { title: 'hero v4', actions: { replay: () => location.reload() }, onChange: k => { layout(); MENU.onParam(k); }, groups: ['transition', 'menu', 'focus', 'landing', 'deck', 'card art'] });
+panel(S, DEF, { title: 'hero v4', actions: { replay: () => location.reload() }, onChange: k => { layout(); MENU.onParam(k); }, groups: ['performance', 'gallery', 'transition', 'menu', 'focus', 'landing', 'deck', 'card art'] });

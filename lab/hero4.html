@@ -173,6 +173,17 @@
   .next{position:relative;z-index:5;min-height:70svh;display:grid;place-content:center;text-align:center;padding:40px 24px}
   .next small{font:600 11px 'Satoshi';letter-spacing:.14em;text-transform:uppercase;color:var(--teal)}
   .next p{opacity:.6}
+  /* Fold 4 gallery (2027-01-02): the ring spins up and opens out, the front card turns over into the centre photo, and the
+     photos form OnScrollLayoutFormations' "Unspoken" grid (3×3, cells 70vw × 60vh, 2rem gap), endless: tap a side photo to
+     bring it to the centre. "Gallery" sits on the centre photo with the docked title's difference blend. */
+  #galLay{z-index:8}
+  .gcell{position:absolute;left:0;top:0;overflow:hidden;opacity:0;will-change:transform,clip-path}
+  .gcell i{position:absolute;inset:-16% -28%;background-size:cover;background-position:center;will-change:transform}
+  .galT{position:fixed;left:0;top:0;width:100%;z-index:9;text-align:center;font:400 10px/1 'Anton';text-transform:uppercase;white-space:nowrap;
+    color:var(--navy);pointer-events:none;will-change:transform,opacity}
+  /* the lens: the same word as a frosted window (the navbar's frost) that brightens and saturates the photo behind it */
+  .galL{position:fixed;left:0;top:0;width:100%;z-index:9;pointer-events:none;opacity:0;visibility:hidden;will-change:transform,opacity;
+    -webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
 
 </style>
 </head>
@@ -200,6 +211,9 @@
     <p class="al ab">Psychologist, lab and pharmacy, under one roof.</p>
   </div></div>
   <div class="stage" id="deckLay"></div>
+  <div class="stage" id="galLay"></div>
+  <div class="galT" id="galT"><span class="m"><span>Gallery</span></span></div>
+  <div class="galL" id="galL"></div>
   <div class="cue" id="cue"></div>
   <div class="hud" id="hud"></div>
   <svg class="fsvg" aria-hidden="true"><filter id="bump"><feTurbulence result="noise" numOctaves="3" baseFrequency="0.7" type="fractalNoise"/>

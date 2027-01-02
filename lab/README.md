@@ -27,6 +27,7 @@ Every lab page has a ⚙ panel. **copy link** puts the current settings into a `
 | `about.html` + `about.js` | **About page** (2027-01-02): hero composed as home (back "Dr. Manish" · photo through the dither · front "Kumar"), daddyyankee year counter (years are placeholders), fellowships, videos (tap to play), blurred testimonials, profiles | scaffold; curators reviewing |
 | `field.js`, `dither.js` | the home field and the home photo shader (from hero4), shared by the other pages. Keep them in step with hero4 | shared |
 | `transition.js` | **page transitions**: full-screen dither dissolve out (the preloader dissolve), logo + menu fade; the next page lands its hero. Home skips its preloader when arrived at this way | first pass |
+| `dots.js` | the field's dots drawn **batched by colour** (one fill per colour, not per dot): the field went from ~100% of the CPU to ~10%. Any new dotted canvas should draw through it | shared |
 | `lab.js` | shared tuning panel + `?p=` params + colour and ease utils | |
 | `vendor/` | GSAP 3.15, CustomEase, Lenis (copied, no install) | |
 

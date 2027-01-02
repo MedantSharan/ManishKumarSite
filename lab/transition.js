@@ -22,6 +22,26 @@ const BAY4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v 
 const io3 = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
+// the dissolve's dots, shared: DSTEPS + 1 tiles of the 4×4 Bayer pattern on the field's grid (grid px cells, 4 cells a tile).
+// tile 0 = every dot full (solid cover), tile DSTEPS = gone. Each cell: k = 1 − io3(out·1.5 − bayer·0.5), radius .75 cell · k.
+export const DSTEPS = 48; const TILES = []; let tileGrid = 0;
+export function ditherTiles(grid) {
+  if (tileGrid === grid && TILES.length) return TILES;
+  const st = grid, dpr = Math.min(2, devicePixelRatio || 1), n = Math.round(st * 4 * dpr), c = st * dpr;
+  const cv = document.createElement('canvas'); cv.width = cv.height = n; const x = cv.getContext('2d');
+  TILES.length = 0;
+  for (let f = 0; f <= DSTEPS; f++) {
+    const out = f / DSTEPS; x.clearRect(0, 0, n, n); x.fillStyle = '#000';
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+      const k = 1 - io3(clamp(out * 1.5 - BAY4[j * 4 + i] * .5)); if (k <= 0) continue;
+      x.beginPath(); x.arc((i + .5) * c, (j + .5) * c, c * .75 * k, 0, 6.2832); x.fill();   // .75 cell: full size = solid cover
+    }
+    const url = cv.toDataURL(); TILES.push(`url(${url})`);
+    const im = new Image(); im.src = url; im.decode?.().catch(() => {});
+  }
+  tileGrid = st; return TILES;
+}
+
 // true once, on the page we arrived at through a transition (fresh hand-off only)
 let ARRIVED = null;
 export function arrived() {
@@ -51,27 +71,12 @@ export function initTransitions({ P, chrome = ['.brand', '#titleX', '.menu'], ke
 
   // the dissolve, pre-drawn once: STEPS tiles of the 4×4 Bayer dots, decoded ahead, so a frame only swaps which one the
   // mask shows (drawing and decoding a new image every frame, over every layer, is what made the first pass jerky)
-  const STEPS = 48, tiles = []; let tileGrid = 0;
-  function buildTiles() {
-    const st = P.grid, dpr = Math.min(2, devicePixelRatio || 1), n = Math.round(st * 4 * dpr), c = st * dpr;
-    const cv = document.createElement('canvas'); cv.width = cv.height = n; const x = cv.getContext('2d');
-    tiles.length = 0;
-    for (let f = 0; f <= STEPS; f++) {
-      const out = f / STEPS; x.clearRect(0, 0, n, n); x.fillStyle = '#000';
-      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
-        const k = 1 - io3(clamp(out * 1.5 - BAY4[j * 4 + i] * .5)); if (k <= 0) continue;
-        x.beginPath(); x.arc((i + .5) * c, (j + .5) * c, c * .75 * k, 0, 6.2832); x.fill();   // .75 cell: full size = solid cover
-      }
-      const url = cv.toDataURL(); tiles.push(`url(${url})`);
-      const im = new Image(); im.src = url; im.decode?.().catch(() => {});
-    }
-    tileGrid = st;
-  }
+  const STEPS = DSTEPS, tiles = TILES, buildTiles = () => ditherTiles(P.grid);
   (window.requestIdleCallback || (f => setTimeout(f, 300)))(buildTiles);
   const targets = () => [...document.body.children].filter(el => !keep.some(q => el.matches(q)) && !chrome.some(q => el.matches(q)));
 
   function dissolve(href) {
-    if (tileGrid !== P.grid || !tiles.length) buildTiles();
+    buildTiles();
     onLeave();
     const els = targets(), chromeEls = chrome.flatMap(q => [...document.querySelectorAll(q)]);
     const g = P.grid, T = g * 4, md = (v, m) => ((v % m) + m) % m;

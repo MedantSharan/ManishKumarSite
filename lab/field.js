@@ -8,7 +8,8 @@
 
 // the field's clock: wall time, so the drift carries on unbroken from one page to the next (transitions)
 export const clock = () => (Date.now() % 1e7) / 1000;
-import { TR, NEUTRAL } from './transition.js';   // TR.N: how far the field is in the shared neutral state (transitions)
+import { TR, NEUTRAL } from './transition.js';
+import { dotPut, dotFlush } from './dots.js';   // batched by colour   // TR.N: how far the field is in the shared neutral state (transitions)
 
 export const FIELD_S = {
   grid:      { v: 6.5, min: 4, max: 24, step: .5, g: 'field', h: 'px between dots' },
@@ -46,28 +47,29 @@ export function createField(canvas, P, { scroll = () => scrollY, ignore = '.gm-c
   addEventListener('pointerdown', e => { if (!e.target.closest(ignore)) drop(e.clientX, e.clientY, P.tapDrop); }, { passive: true });
 
   function draw(t, fold = 0) {
+    const p_idleEvery = P.idleEvery, p_grid = P.grid, p_fieldPar = P.fieldPar, p_wave = P.wave, p_width = P.width, p_decay = P.decay, p_speed = P.speed, p_noise = P.noise, p_sineAmp = P.sineAmp, p_sineSpeed = P.sineSpeed, p_restAlpha = P.restAlpha, p_dot = P.dot, p_swell = P.swell, p_lift = P.lift;
     const s = scroll();
-    if (t > nextIdle) { if (nextIdle) drop(W * (.15 + Math.random() * .7), H * (.15 + Math.random() * .7), .35, t); nextIdle = t + P.idleEvery * (.7 + Math.random() * .6); }
+    if (t > nextIdle) { if (nextIdle) drop(W * (.15 + Math.random() * .7), H * (.15 + Math.random() * .7), .35, t); nextIdle = t + p_idleEvery * (.7 + Math.random() * .6); }
     fx.setTransform(dpr, 0, 0, dpr, 0, 0); fx.clearRect(0, 0, W, H);
-    const N = TR.N, st = P.grid, fs = s * P.fieldPar, oy = mix(-(fs % st), 0, N), ox = (W % st) / 2, k = 2 * Math.PI / P.wave, w2 = P.width * P.width;
-    const live = drops.filter(d => t - d.t < P.decay * 3.5);
+    const N = TR.N, st = p_grid, fs = s * p_fieldPar, oy = mix(-(fs % st), 0, N), ox = (W % st) / 2, k = 2 * Math.PI / p_wave, w2 = p_width * p_width;
+    const live = drops.filter(d => t - d.t < p_decay * 3.5);
     for (let y = oy - st; y < H + st; y += st) for (let x = ox; x < W; x += st) {
       const gy = y + fs; let h = 0;
       if (fold < 1) for (const d of live) {
         const a = t - d.t; if (a < 0) continue;
-        const r = Math.hypot(x - d.x, gy - d.y), dr = r - a * P.speed;
-        h += d.A * Math.exp(-a / P.decay) * Math.exp(-dr * dr / w2) * Math.sin(dr * k) / (1 + r / 500);
+        const r = Math.hypot(x - d.x, gy - d.y), dr = r - a * p_speed;
+        h += d.A * Math.exp(-a / p_decay) * Math.exp(-dr * dr / w2) * Math.sin(dr * k) / (1 + r / 500);
       }
       const n = Math.sin(x * .011 + t * .33 + 1.7 * Math.sin(gy * .008 - t * .21)) * Math.sin(gy * .012 - t * .26 + 1.3 * Math.sin(x * .007 + t * .17));
-      let z = h + P.noise * n * .6;
-      if (fold > 0) z = mix(z, P.sineAmp * (.6 * Math.sin(x * .016 + gy * .005 - t * P.sineSpeed + 1.3 * n) + .3 * n), fold);
-      if (N > 0) { const nN = Math.sin(x * .011 + t * .33 + 1.7 * Math.sin(y * .008 - t * .21)) * Math.sin(y * .012 - t * .26 + 1.3 * Math.sin(x * .007 + t * .17)); z = mix(z, P.noise * nN * .6, N); }
+      let z = h + p_noise * n * .6;
+      if (fold > 0) z = mix(z, p_sineAmp * (.6 * Math.sin(x * .016 + gy * .005 - t * p_sineSpeed + 1.3 * n) + .3 * n), fold);
+      if (N > 0) { const nN = Math.sin(x * .011 + t * .33 + 1.7 * Math.sin(y * .008 - t * .21)) * Math.sin(y * .012 - t * .26 + 1.3 * Math.sin(x * .007 + t * .17)); z = mix(z, p_noise * nN * .6, N); }
       rampInto(cA, RAMP, .35 + z * .55);
-      const a = clamp(mix(P.restAlpha, NEUTRAL.alpha, N) * (1 + .9 * z)); if (a < .01) continue;
-      const rad = Math.max(.15, P.dot * (1 + mix(P.swell, NEUTRAL.swell, N) * z));
-      fx.fillStyle = rgba(cA, a);
-      fx.beginPath(); fx.arc(x, y - z * P.lift, rad, 0, 6.283); fx.fill();
+      const a = clamp(mix(p_restAlpha, NEUTRAL.alpha, N) * (1 + .9 * z)); if (a < .01) continue;
+      const rad = Math.max(.15, p_dot * (1 + mix(p_swell, NEUTRAL.swell, N) * z));
+      dotPut(cA, a, x, y - z * p_lift, rad);
     }
+    dotFlush(fx);
   }
   return { draw, drop, resize };
 }
