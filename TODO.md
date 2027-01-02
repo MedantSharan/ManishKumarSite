@@ -27,8 +27,10 @@ Done in this order. Steps 2 and 3 run side by side.
 ## Next (from 2027-01-02, evening)
 - **Gallery side photos:** the breathing dither of the focus-mode side cards, plus chromatic aberration growing toward their edges; the centre photo stays clear.
 - **Gallery drag:** a sideways drag or flick with momentum that snaps to a photo (vertical swipes stay the page's scroll).
-- **Visit & Consult scaffold:** the ending's "Book online" link already points to `visit.html`, which doesn't exist yet. It shows the steps for an online consultation.
-- **Treatments scaffold,** then link both pages in the menu (they go to `#` now).
+- **Full About revamp** (curators, 2027-01-02: "the one we dislike the most, it has nothing going for it"). The scaffold works, but next to the home page it has no moment of its own. Discuss first: one or two signature moments in the home's spirit (e.g. the timeline as a scroll-scrubbed journey through the years, not a list), then rebuild it in one pass. Keep what was approved: the dark timeline card with weight, the hero's weight and waves, the associations lane on glass, the glass buttons, the small footer.
+- **Full Visit & Consult revamp** (the contact page): same verdict as About. It can borrow one of the moments from the About discussion. Keep what was approved: the dark row cards, the walker that sits in meditation and the twirling phone (with their waves), the letter rise, the number's slot-machine reel, the map with Navigate, the doctor code.
+- **Treatments: build it.** Not discussed yet (see Pages below), so discuss first. It is hidden from the menu until it exists (`PAGES` in `lab/glassmenu.js`).
+- **Going live:** move the new site to the root (hero4 → `index.html`, about and visit beside it, fix paths), the old site under `/old/`, hide the ⚙ panel and the HUD, meta tags, favicon, shrink the card images, then merge `revamp` → `main` for Vercel.
 - Location is dropped from the home page (decided 2027-01-02). The hero buttons were scrapped; the ending has Book online, Call and Email.
 - **Gallery → navy with the seams:** the grid's seams should take part in the transition, with our round dither dots. Options on the table: (1) navy dots come out of the seams and spread into the photos, (2) the seams open and show navy, (3) pale dots light the seams, then navy spreads. For now it dithers straight into navy (the fallback). The merge and shader tries are in the 2027-01-02 session log.
 
@@ -40,7 +42,7 @@ Done in this order. Steps 2 and 3 run side by side.
 | **Visit & Consult** | the full version of fold 5: in person (address, landmark, hours, phone numbers, email, map) and online (HealthPlix: 4 steps, code HP1014, helpline 1800 1020 127, support@healthplix.com, app download) |
 | **Treatments** | **done last; not discussed yet.** The content is three groups: Psychiatric (11), Psychological (6), Lab & Pharmacy (7), listed in the old `services.html` |
 
-Drop the template leftovers: `doctor.html`, `department.html`, `blog.html`, `blog_details.html`, `elements.html`, `main.html`.
+The template leftovers were deleted on 2027-01-02: 148 files, including `doctor.html`, `department.html`, the blog pages, `elements.html`, `main.html`, `Doc/`, `assets/scss/` and the stock images.
 
 ### The About timeline (port daddyyankee's, faithfully)
 From our capture, `IdeaVault/sites/s005-daddyyankee` (the timeline code `fp`/`Db`/`ka` is in `app.js`; the CSS classes are `tl_*`):
@@ -88,7 +90,7 @@ Five reviews were scraped from Google reviews: Surabhi, S. Saha, K. Kumar, D. Ku
 ## Facts: placeholders until the client confirms
 | Fact | Placeholder / status |
 |---|---|
-| Clinic hours | **Morning 10–12, Evening 5–8** (two sessions), to be confirmed |
+| Clinic hours | **Monday–Friday 8:30 AM – 7:00 PM, Saturday 8:30 AM – 6:00 PM** (confirmed 2027-01-02). Dr. Kumar takes very few holidays a year (e.g. 1 Jan 2027, the first in 5–6 months) |
 | Timeline years | placeholders, to come from the client |
 | PIN | **800020** (the old site said 80020, which is wrong) |
 | WhatsApp number | unknown |

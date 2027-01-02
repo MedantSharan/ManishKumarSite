@@ -45,7 +45,7 @@ export const MENU_S = {
   mCloseT:  { v: .55, min: .2, max: 2, step: .01, g: 'menu', h: 'pane goes back up, s (power3.inOut)' },
 };
 
-export const PAGES = [['Home', 'hero4.html'], ['About', 'about.html'], ['Visit & Consult', '#'], ['Treatments', '#']];
+export const PAGES = [['Home', 'hero4.html'], ['About', 'about.html'], ['Visit & Consult', 'visit.html']];   // Treatments stays hidden until it is built
 
 const CSS = `
 .gm-pane{position:fixed;z-index:42;left:0;top:0;width:100%;height:calc(var(--gm-nh) + env(safe-area-inset-top));
@@ -92,6 +92,9 @@ export function glassMenu({ P, button, current = 'Home', onOpen = () => {}, onCl
     <div class="hp">Online on HealthPlix <b>HP1014</b></div></div>`;
   document.body.append(pane, content);
   const tintEl = pane.firstChild, rule = content.querySelector('.gm-rule');
+  // the rule and the small print sit under however many pages the menu lists (44px Anton, 1.05 leading, 6px gaps)
+  { const end = 108 + PAGES.length * 44 * 1.05 + (PAGES.length - 1) * 6;
+    rule.style.top = `calc(${end + 25}px + env(safe-area-inset-top))`; content.querySelector('.gm-small').style.top = `calc(${end + 49}px + env(safe-area-inset-top))`; }
   const lines = [...content.querySelectorAll('.gm-line')], reveal = [...content.querySelectorAll('.gm-reveal')];
   const cur = content.querySelector('[aria-current=page]');
 

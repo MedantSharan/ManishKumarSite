@@ -38,8 +38,10 @@
   .menu rect{fill:#e1eec3}
 
   /* glass button: the UI kit's button (frost + ice tint + light edge) */
-  .gbtn{display:inline-flex;align-items:center;gap:10px;padding:13px 18px;border-radius:12px;border:0;text-decoration:none;color:var(--navy);font:500 15px/1 'Satoshi';cursor:pointer;
-    background:rgba(203,244,249,.42);-webkit-backdrop-filter:blur(10px) saturate(1.4);backdrop-filter:blur(10px) saturate(1.4);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.6),0 6px 18px rgba(8,19,57,.08)}
+  /* buttons: the site's hazy glass (the Navigate button, glassmenu), pressed in with a springy release (about.js) */
+  .gbtn{display:inline-flex;align-items:center;gap:10px;padding:14px 19px;border-radius:19px;border:0;text-decoration:none;color:var(--navy);font:500 15px/1 'Satoshi';letter-spacing:.01em;cursor:pointer;will-change:transform;-webkit-tap-highlight-color:transparent;
+    background:rgba(241,240,235,.32);-webkit-backdrop-filter:blur(9px) saturate(1.35);backdrop-filter:blur(9px) saturate(1.35);
+    box-shadow:inset 0 0 0 .5px rgba(255,255,255,.75),inset 0 1px 0 rgba(255,255,255,.7),0 10px 24px rgba(8,19,57,.13)}
   .gbtn svg{flex:none}
 
   /* 1 · hero, composed like home (hero4): field → back text → photo → front text */
@@ -65,7 +67,7 @@
   .tl{display:flex;justify-content:space-between;padding:0 20px;margin-top:10vh}
   .tl-left{width:27.5%;position:relative}
   .tl-mover{position:sticky;top:calc(50svh - 130px);height:260px}
-  .tl-era{display:block;overflow:hidden;font:500 11px/1.3 ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--teal);height:1.4em;position:relative}
+  .tl-era{display:none;overflow:hidden;font:500 11px/1.3 ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--teal);height:1.4em;position:relative}   /* the era label is hidden (curators: no "Training" twice); about.js still keeps it in step */
   .tl-era span{position:absolute;left:0;top:0;white-space:nowrap;will-change:transform}
   /* the year: built horizontally, turned -90° (reads bottom to top, as their vertical-lr + rotate(180deg)) */
   .tl-year{position:absolute;left:0;top:26px;width:max-content;height:84px;transform-origin:0 0;transform:translateY(176px) rotate(-90deg);
@@ -73,9 +75,12 @@
   .tl-year .mk{display:block;position:relative;height:1em;width:.5em;overflow:hidden}
   .tl-year .ro{position:absolute;left:0;top:0;display:flex;flex-direction:column;will-change:transform}
   .tl-year .ro span{display:block;height:1em;line-height:1;text-align:center}
-  .tl-right{width:71%;border-left:1px solid rgba(8,19,57,.18);padding-left:16px}
+  .tl-right{width:71%;padding:6px 16px 0;border-radius:18px;color:var(--ice)}   /* a dark card: its navy is drawn by the field (field.js cards) */
+  .tl-right .tl-entry p{color:var(--ice);text-shadow:0 0 1px var(--navy),0 0 3px var(--navy),0 0 6px var(--navy),0 0 12px var(--navy)}
+  .tl-right .fill .c{color:rgba(203,244,249,.3)}
+  .tl-right .fill .c.on{color:var(--ice)}
   .tl-entry{min-height:62svh;padding:8px 0 40px}
-  .tl-entry .y{font:500 12px/1 ui-monospace,Menlo,Consolas,monospace;color:var(--teal)}
+  .tl-entry .y{font:500 12px/1 ui-monospace,Menlo,Consolas,monospace;color:var(--pale)}
   .tl-entry h3{font:400 30px/1 'Anton';text-transform:uppercase;margin:10px 0 8px}
   .tl-entry p{margin:0}
   .fill .c{color:var(--dis);transition:color .25s ease}
@@ -84,9 +89,20 @@
 
   /* 3 · fellowships */
   .fel{padding:16vh 20px 6vh}
-  .fel li{list-style:none;font:400 26px/1.1 'Anton';text-transform:uppercase;padding:16px 0;border-top:.5px solid rgba(8,19,57,.25)}
-  .fel ul{margin:0;padding:0}
-  .fel li small{display:block;font:500 12px/1.3 ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase;color:var(--teal);margin-bottom:6px}
+  .fel > ul > li{list-style:none;font:400 26px/1.1 'Anton';text-transform:uppercase;padding:16px 0;border-top:.5px solid rgba(8,19,57,.25)}
+  .fel > ul{margin:0;padding:0}   /* only the fellowships list: the logo lane's items are li too */
+  /* the associations lane (marquee.js: home's wavy logo lane) on a frosty glass pane, the site's hazy glass */
+  .mqpane{margin-top:26px;padding:0;border-radius:19px;background:rgba(241,240,235,.32);
+    -webkit-backdrop-filter:blur(9px) saturate(1.35);backdrop-filter:blur(9px) saturate(1.35);
+    box-shadow:inset 0 0 0 .5px rgba(255,255,255,.75),inset 0 1px 0 rgba(255,255,255,.7),0 10px 24px rgba(8,19,57,.13)}
+  .ebLane{position:relative;overflow:hidden;touch-action:pan-y;cursor:grab;
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+  .ebList{display:flex;align-items:center;gap:0;width:max-content;margin:0;padding:0;list-style:none;will-change:transform}
+  .ebItem{flex-shrink:0;display:flex;align-items:center;justify-content:center;will-change:transform}
+  .ebLogo{display:block;background:var(--deep);-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center}
+  .ebTxt{display:flex;flex-direction:column;justify-content:center;font-family:'Satoshi';font-weight:500;line-height:1.05;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;color:var(--deep)}
+  .ebName{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .fel > ul > li small{display:block;font:500 12px/1.3 ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase;color:var(--teal);margin-bottom:6px}
 
   /* 4 · videos: each its own full-width moment; a tap loads the real player */
   .vid{padding:12vh 0 4vh}
@@ -112,9 +128,10 @@
   .pro .row{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
   .pro .note{opacity:.6;margin-top:16px}
 
-  footer{position:relative;z-index:1;background:var(--navy);color:var(--ice);padding:40px 20px calc(40px + env(safe-area-inset-bottom))}
-  footer h4{font:400 34px/1 'Anton';text-transform:uppercase;margin:0 0 16px}
-  footer p{margin:0 0 8px;font:700 17px/1.38 'Satoshi';letter-spacing:-.005em;color:var(--pale)}
+  /* the footer: small, a quiet strip */
+  footer{position:relative;z-index:1;background:var(--navy);color:var(--ice);padding:14px 20px calc(14px + env(safe-area-inset-bottom))}
+  footer h4{font:400 14px/1 'Anton';text-transform:uppercase;letter-spacing:.01em;margin:0 0 6px}
+  footer p{margin:0;font:500 11.5px/1.5 'Satoshi';color:var(--pale)}
   footer a{color:var(--ice);text-decoration:none}
 
   .hud{position:fixed;left:10px;bottom:10px;z-index:8999;font:11px/1.35 ui-monospace,Menlo,Consolas,monospace;color:var(--deep);background:rgba(241,240,235,.85);padding:6px 8px;border-radius:6px;white-space:pre;pointer-events:none}
@@ -146,13 +163,13 @@
       <div class="tl-year" id="year" aria-label="year"></div>
     </div></div>
     <div class="tl-right">
-      <div class="tl-entry" data-year="1990"><div class="y">Training</div><h3>MBBS (Hons.)</h3><p class="fill">Patna Medical College and Hospital (PMCH), Patna.</p></div>
-      <div class="tl-entry" data-year="1995"><div class="y">Training</div><h3>DPM</h3><p class="fill">Diploma in Psychological Medicine, Central Institute of Psychiatry (CIP), Ranchi.</p></div>
-      <div class="tl-entry" data-year="1997"><div class="y">Training</div><h3>MD Psychiatry</h3><p class="fill">Central Institute of Psychiatry (CIP), Ranchi.</p></div>
-      <div class="tl-entry" data-year="1998"><div class="y">Training</div><h3>Neurology</h3><p class="fill">Short-term clinical attachment, Department of Neurology, PGIMER Chandigarh.</p></div>
-      <div class="tl-entry" data-year="1999"><div class="y">Practice</div><h3>Senior Resident</h3><p class="fill">RINPAS, the Ranchi Institute of Neuro-Psychiatry and Allied Sciences.</p></div>
-      <div class="tl-entry" data-year="2000"><div class="y">Practice</div><h3>Senior Consultant</h3><p class="fill">Senior Consultant Psychiatrist, Paras HMRI Hospital, Patna.</p></div>
-      <div class="tl-entry" data-year="2001"><div class="y">The clinic</div><h3>Mind and Behaviour Clinic</h3><p class="fill">His own clinic in Kankarbagh, Patna. 25+ years of care, and counting.</p></div>
+      <div class="tl-entry" data-year="1990"><h3>MBBS (Hons.)</h3><p class="fill">Patna Medical College and Hospital (PMCH), Patna.</p></div>
+      <div class="tl-entry" data-year="1995"><h3>DPM</h3><p class="fill">Diploma in Psychological Medicine, Central Institute of Psychiatry (CIP), Ranchi.</p></div>
+      <div class="tl-entry" data-year="1997"><h3>MD Psychiatry</h3><p class="fill">Central Institute of Psychiatry (CIP), Ranchi.</p></div>
+      <div class="tl-entry" data-year="1998"><h3>Neurology</h3><p class="fill">Short-term clinical attachment, Department of Neurology, PGIMER Chandigarh.</p></div>
+      <div class="tl-entry" data-year="1999"><h3>Senior Resident</h3><p class="fill">RINPAS, the Ranchi Institute of Neuro-Psychiatry and Allied Sciences.</p></div>
+      <div class="tl-entry" data-year="2000"><h3>Senior Consultant</h3><p class="fill">Senior Consultant Psychiatrist, Paras HMRI Hospital, Patna.</p></div>
+      <div class="tl-entry" data-year="2001"><h3>Mind and Behaviour Clinic</h3><p class="fill">His own clinic in Kankarbagh, Patna. 25+ years of care, and counting.</p></div>
       <div class="tl-end"></div>
     </div>
   </section>
@@ -167,6 +184,7 @@
       <li><small>Life Fellow</small>Industrial Psychiatric Association</li>
       <li><small>Member</small>American Psychiatric Association</li>
     </ul>
+    <div class="mqpane" aria-label="Associations and affiliations"><div class="ebLane" id="felLane"><ul class="ebList" id="felList"></ul></div></div>
   </section>
 
   <!-- 4 · videos: light posters; the real YouTube player loads only on tap (DESIGN.md: no live embeds on load).
@@ -205,9 +223,9 @@
 
 <footer>
   <h4>Mind and Behaviour Clinic</h4>
-  <p>G53, People's Cooperative Colony, Kankarbagh, Patna 800020, Bihar<br>Near Manju Sinha Smriti Park</p>
-  <p><a href="tel:+918969669118">+91 89696 69118</a> · <a href="tel:+9106123555060">0612 355 5060</a></p>
-  <p>Morning 10–12 · Evening 5–8</p>
+  <p>G53, People's Cooperative Colony, Kankarbagh, Patna 800020</p>
+  <p><a href="tel:+918969669118">+91 89696 69118</a></p>
+  <p>Mon – Fri 8:30 AM – 7 PM · Sat 8:30 AM – 6 PM</p>
 </footer>
 
 <div class="hud" id="hud"></div>

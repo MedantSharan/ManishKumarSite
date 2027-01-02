@@ -312,9 +312,9 @@ const endFold = $('endFold'), endCv = $('endCv'), ecx = endCv.getContext('2d'), 
 // the logo lane: [file, name, width/height of the mask, size (evens out seals and wide lockups)]
 const LOGOS = [['ips', 'Indian Psychiatric Society', 429 / 160, .9],
   ['pmch-patna', 'Patna Medical College and Hospital', 139 / 160, 1.1, ['Patna Medical', 'College & Hospital']],
-  ['apa', 'American Psychiatric Association', 503 / 160, .62], ['republic-tv', 'Republic TV', 1, .95],
+  ['apa', 'American Psychiatric Association', 503 / 160, .62], ['practo', 'Practo', 696 / 160, .5], ['republic-tv', 'Republic TV', 1, .95],
   ['cip-ranchi', 'Central Institute of Psychiatry, Ranchi', 161 / 160, 1.1, ['Central Institute', 'of Psychiatry']],
-  ['paras-health', 'Paras Health', 624 / 160, .6],
+  ['paras-health', 'Paras Health', 624 / 160, .6], ['healthplix', 'HealthPlix', 825 / 160, .5],
   ['dps-patna', 'Delhi Public School, Patna', 130 / 160, 1.05, ['Delhi Public', 'School']], ['radio-mirchi', 'Radio Mirchi', 373 / 160, .8]];   // seals with a set name kept apart
 // the seals (no name in the mark) get their name set beside them, as IPS and APA have theirs: stacked caps, the block as tall
 // as the seal's middle, in the logo's colour

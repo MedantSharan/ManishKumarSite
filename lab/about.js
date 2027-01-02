@@ -11,13 +11,16 @@
 //   eras: masked slide ±140 %, 0.6 s power3.inOut (theirs had one change; ours has two)
 import Lenis from './vendor/lenis.mjs';
 import { live, panel } from './lab.js';
-import { FIELD_S, createField, clock } from './field.js';   // the home field (hero4 drawField), shared
+import { FIELD_S, createField, clock, cardRect, weightRect } from './field.js';
+import { MQ_S, AFFIL, createMarquee } from './marquee.js';   // the home field (hero4 drawField), shared
 import { PHOTO_S, createDitherImage } from './dither.js';    // the home photo shader (hero4), shared
 import { TR_S, initTransitions, fadeChromeIn, settleField } from './transition.js';
 import { MENU_S, glassMenu } from './glassmenu.js';
 
 const S = {
-  ...MENU_S, ...FIELD_S, ...PHOTO_S, ...TR_S,
+  ...MENU_S, ...FIELD_S, ...PHOTO_S, ...TR_S, ...MQ_S,
+  heroWK:   { v: 1, min: 0, max: 2.5, step: .05, g: 'weight', h: 'how heavily the hero weighs on the field' },
+  heroWW:   { v: .34, min: .05, max: 1, step: .01, g: 'weight', h: 'width of his weight, share of the photo' },
   swell: { ...FIELD_S.swell, v: 0 },   // curators 2027-01-02: flat dots on About (crests don't grow them)
   // the hero landing: hero4's values
   morphLen: { v: 1.9, min: .6, max: 4, step: .05, g: 'landing', h: 's: dots appear → full-resolution photo' },
@@ -79,6 +82,10 @@ function layoutHero() {
   HB.land = -(hback.offsetTop + hback.offsetHeight * 1.2 + 40);   // the back text starts fully above the screen
   PHOTO.resize();
 }
+// the hero weighs on the field: a slim column through his body (the photo is a cut-out, so not its box); rings go out from him
+const HEROW = { k: 0 };
+function heroWeight() { const r = hfig.getBoundingClientRect(), hw = r.width * P.heroWW / 2, top = r.top + r.height * .12;
+  return { x: r.left + r.width / 2, y: (top + r.bottom) / 2, hw, hh: (r.bottom - top) / 2, k: HEROW.k * P.heroWK }; }
 async function landHero() {
   try { await Promise.all([PHOTO.load(), document.fonts.ready]); } catch {}
   layoutHero();
@@ -88,7 +95,9 @@ async function landHero() {
   tl.add(() => FIELD.drop(innerWidth / 2, innerHeight * .45, 1.3), .2);
   PHOTO.build(tl, m0, mL);
   tl.to(LAND, { z: 1, ...land }, zAt)
-    .to([...nameChars, hsub], { yPercent: 0, ...land, stagger: .03 }, zAt);
+    .to([...nameChars, hsub], { yPercent: 0, ...land, stagger: .03 }, zAt)
+    .to(HEROW, { k: 1, duration: 1.8, ease: 'power2.inOut' }, zAt)          // his weight on the field comes in as the photo resolves
+    .add(() => { const r = hfig.getBoundingClientRect(); FIELD.drop(r.left + r.width / 2, r.top + r.height * .45, 1); }, m1 - .2);   // and a wave out of him as he lands
   fadeChromeIn(['.brand', '.menu'], m1 - .5);
 }
 landHero();
@@ -199,19 +208,31 @@ document.querySelectorAll('.vbox').forEach(b => b.addEventListener('click', () =
   if (b.querySelector('iframe')) return;
   b.insertAdjacentHTML('beforeend', `<iframe src="https://www.youtube-nocookie.com/embed/${b.dataset.yt}?autoplay=1&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`);
 }, { once: false }));
+// the glass buttons press in and spring back (the Navigate button's feel)
+document.querySelectorAll('.gbtn').forEach(el => {
+  const host = el.closest('.vbox') || el;
+  host.addEventListener('pointerdown', () => gsap.to(el, { scale: .93, duration: .16, ease: 'power2.out', overwrite: 'auto' }));
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) host.addEventListener(ev, () => gsap.to(el, { scale: 1, duration: .8, ease: 'elastic.out(1,.35)', overwrite: 'auto' }));
+});
 
 // ---------- frame ----------
 const hud = $('hud');
-function resize() { layoutHero(); measure(); }
+// ---------- trusted by his peers: the associations lane (home's wavy logo lane) on a frosty glass pane ----------
+const felLane = $('felLane'), FEL = createMarquee({ lane: felLane, list: $('felList'), P, logos: ['ips', 'pmch', 'apa', 'practo', 'cip', 'healthplix', 'mirchi'].map(k => AFFIL[k]) });
+let felT = performance.now();
+gsap.ticker.add(() => { const now = performance.now(), dt = Math.min(.05, (now - felT) / 1000); felT = now;
+  const r = felLane.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) FEL.tick(dt, lenis.velocity, lenis.direction); });
+function resize() { layoutHero(); measure(); FEL.build(); }
 addEventListener('resize', resize);
-document.fonts?.ready.then(measure);
+document.fonts?.ready.then(() => { measure(); FEL.build(); });
 addEventListener('load', measure);
 
 gsap.ticker.add(() => {
   const s = lenis.animatedScroll ?? scrollY, sc = s / innerHeight;
   // like home: ripples at the top, crossfading into the noisy sine as the timeline arrives (hero4: hero → About fold)
   const tlTop = span.start + innerHeight / 2, fold = smooth(tlTop - innerHeight * .7, tlTop - innerHeight * .05, s);
-  FIELD.draw(clock(), fold);
+  const tlR = document.querySelector('.tl-right');   // the timeline's right half: a dark card, weighing on the field
+  FIELD.draw(clock(), fold, { cards: [cardRect(tlR, 18)], weights: [heroWeight(), weightRect(tlR, 1)] });
   // hero layers: the landing zoom (nearer grows more) + scroll parallax (farther moves slower)
   const lz = LAND.z;
   hback.style.transform = `translate3d(0,${(HB.land * (1 - lz) + s * P.parBack).toFixed(2)}px,0) scale(${(P.backFrom + (1 - P.backFrom) * lz).toFixed(4)})`;
@@ -227,4 +248,4 @@ gsap.ticker.add(() => {
 });
 
 resize();
-panel(S, DEF, { title: 'about', onChange: k => { MENU.onParam(k); layoutHero(); }, groups: ['hero', 'landing', 'transition', 'navbar', 'text', 'field', 'photo', 'menu'] });
+panel(S, DEF, { title: 'about', onChange: k => { MENU.onParam(k); layoutHero(); if (k.startsWith('mq')) FEL.build(); }, groups: ['hero', 'landing', 'transition', 'navbar', 'text', 'field', 'weight', 'logos', 'photo', 'menu'] });

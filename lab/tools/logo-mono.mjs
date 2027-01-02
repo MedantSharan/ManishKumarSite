@@ -19,6 +19,8 @@ const LOGOS = [
   { name: 'republic-tv', file: 'republic-tv.webp' },
   { name: 'radio-mirchi', file: 'radio-mirchi.png' },
   { name: 'paras-health', file: 'paras-health.webp' },
+  { name: 'healthplix', file: 'healthplix.png' },
+  { name: 'practo', file: 'practo.png' },
 ];
 
 const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });

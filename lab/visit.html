@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en" class="tr-in">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f1f0eb">
+<title>Lab · Visit &amp; Consult · Mind and Behaviour Clinic</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap">
+<link rel="stylesheet" href="vendor/lenis.css">
+<style>.brand,.menu{visibility:hidden}</style>
+<style>html.tr-in body > :not(#field):not(.lp):not(.lp-btn):not(.lp-toast){visibility:hidden !important}</style>
+<style>
+  /* Visit & Consult (2027-01-02). Two ways in, as two rows (santalarch's accordion, vault s004): tap one and it opens and
+     explains that way. In person: hours, "call reception first", a dotted map (OpenStreetMap data, lab/data/visit-map.json).
+     Online: HealthPlix, four steps, the doctor code. Each row has a small graphic in the field's dots (visit.js). */
+  :root{--bg:#f1f0eb;--navy:#081339;--deep:#0f2d4f;--teal:#0d758f;--pale:#93c9d3;--ice:#cbf4f9}
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--navy);font-family:'Satoshi',system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+  button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+  a{-webkit-tap-highlight-color:transparent}
+  #field{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+  main{position:relative;z-index:1;max-width:760px;margin:0 auto}
+
+  .brand{position:fixed;z-index:44;left:16px;top:calc(14px + env(safe-area-inset-top));font:400 14px/1 'Anton';text-transform:uppercase;color:#e1eec3;mix-blend-mode:difference;text-decoration:none}
+  .brand span{display:block}
+  .brand span + span{margin-top:-.02em}
+  .menu{position:fixed;top:calc(8px + env(safe-area-inset-top));right:10px;z-index:45;width:44px;height:44px;border:0;background:none;display:grid;place-items:center;cursor:pointer;padding:0;mix-blend-mode:difference}
+  .menu svg{width:20px;height:20px;overflow:visible}
+  .menu rect{fill:#e1eec3}
+
+  /* the home body type, exactly (hero4 .ab) */
+  .body,.steps li{font:700 17px/1.38 'Satoshi';letter-spacing:-.005em;color:var(--navy);
+    text-shadow:0 0 1px var(--bg),0 0 3px var(--bg),0 0 6px var(--bg),0 0 12px var(--bg),0 0 18px rgba(241,240,235,.8)}
+  .eyebrow{display:block;font:500 12px/1.3 ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--teal);margin:0 0 8px}
+
+  .top{padding:calc(86px + env(safe-area-inset-top)) 20px 6svh}   /* 34 px under the navbar (menu bottom 52 px): a quarter of the old gap */
+  .top h1{margin:0;font:400 clamp(52px,16vw,120px)/.92 'Anton';text-transform:uppercase}
+  .m{display:block;overflow:hidden;padding-bottom:.06em;margin-bottom:-.06em}
+  .m > span{display:block}
+  .w{display:inline-block;white-space:nowrap}
+  .cm{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.08em;margin-bottom:-.08em}
+  .cm > span{display:inline-block;will-change:transform}
+  /* row text: every letter in a roomy mask (so the halo is not clipped), rising as the row opens (home's About lines) */
+  .wbi .am{display:inline-block;overflow:hidden;vertical-align:top;padding:.45em .2em;margin:-.45em -.2em}
+  .wbi .c{display:inline-block;will-change:transform}
+  /* the phone number: a slot-machine reel per digit */
+  .big .rm{display:inline-block;overflow:hidden;vertical-align:top;height:1em;line-height:1}
+  .big .rm:not(:has(.rc)){will-change:transform}
+  .big .rc{display:flex;flex-direction:column;will-change:transform}
+  .big .rc span{display:block;height:1em;line-height:1;text-align:center}
+
+  /* the two rows */
+  /* the rows are dark cards, home's navy end screen: the navy itself is drawn by the field (field.js cards), with pale dots
+     inside and weight round it, so the element here stays transparent */
+  .ways{padding:0 14px 12svh}
+  .way{border-radius:18px;margin-bottom:12px;color:var(--ice)}
+  .wh{display:flex;align-items:center;gap:14px;width:100%;padding:18px 18px;border:0;background:none;text-align:left;cursor:pointer;color:var(--ice)}
+  .wh .tt{flex:1;min-width:0}
+  .wh .tt b{display:block;font:400 clamp(34px,10vw,56px)/1 'Anton';text-transform:uppercase;font-weight:400}
+  .wh .tt small{display:block;margin-top:6px;font:500 14px/1.2 'Satoshi';color:var(--pale)}
+  .wh canvas{flex:none;width:84px;height:84px;will-change:transform}
+  .wh .pm{flex:none;position:relative;width:22px;height:22px}
+  .wh .pm::before,.wh .pm::after{content:"";position:absolute;left:0;top:50%;width:100%;height:1.5px;margin-top:-.75px;background:var(--ice);transition:transform .6s cubic-bezier(.19,1,.22,1)}
+  .wh .pm::after{transform:rotate(90deg)}
+  .way.open .wh .pm::after{transform:rotate(0deg)}
+  .wb{height:0;overflow:hidden}
+  .wbi{padding:4px 18px 26px}
+  .way .body,.way .steps li{color:var(--ice);text-shadow:0 0 1px var(--navy),0 0 3px var(--navy),0 0 6px var(--navy),0 0 12px var(--navy)}
+  .way .eyebrow{color:var(--pale)}
+  .blk{margin-top:26px}
+  .blk:first-child{margin-top:6px}
+
+  .hours{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 18px}
+  .hours dt,.hours dd{margin:0}
+  .big{display:inline-block;font:400 clamp(30px,9vw,44px)/1 'Anton';color:var(--ice);text-decoration:none;margin-top:10px}
+  .sub{display:inline-block;margin-top:8px;font:500 15px/1.3 'Satoshi';color:var(--pale);text-decoration:none}
+  .lnk{display:inline-flex;align-items:center;gap:8px;margin-top:14px;font:700 15px/1 'Satoshi';color:var(--pale);text-decoration:none}
+  .lnk svg{width:12px;height:12px}
+
+  /* the map (map.js, shared with the map.html bench): round, turning slowly; the Navigate button floats on it, hazy glass */
+  .mapw{position:relative;margin-top:14px}
+  .mapb{margin-top:0}
+  .mapb .mapw{margin-top:-8px}   /* the tilt sinks the disc's top ~29 px below the canvas top: this leaves ~21 px under the number (a quarter of before) */
+  .mstage{perspective:900px}
+  #mapCv{display:block;width:100%;transform-origin:50% 60%}
+  .navb{position:absolute;right:2px;bottom:4%;display:flex;flex-direction:column;align-items:center;gap:7px;text-decoration:none;color:var(--ice);-webkit-tap-highlight-color:transparent}
+  .ng{width:62px;height:62px;border-radius:19px;display:grid;place-items:center;background:rgba(203,244,249,.16);
+    -webkit-backdrop-filter:blur(9px) saturate(1.35);backdrop-filter:blur(9px) saturate(1.35);
+    box-shadow:inset 0 0 0 .5px rgba(255,255,255,.45),inset 0 1px 0 rgba(255,255,255,.4),0 10px 24px rgba(0,0,0,.25);will-change:transform}
+  .ng svg{width:27px;height:27px}
+  .nl{font:500 12px/1 'Satoshi';letter-spacing:.05em;color:var(--ice);text-shadow:0 0 3px var(--navy),0 0 6px var(--navy)}
+  .osm{margin:6px 0 0;text-align:center;font:500 10px/1 'Satoshi';color:var(--pale);opacity:.6}
+  .addr{margin-top:28px}
+
+  .hplix{display:block;height:26px;width:134px;background:var(--ice);-webkit-mask:url(../assets/img/affiliations/healthplix.png) left center/contain no-repeat;mask:url(../assets/img/affiliations/healthplix.png) left center/contain no-repeat}
+  .steps{margin:0;padding:0;list-style:none;counter-reset:s}
+  .steps li{counter-increment:s;display:flex;gap:12px;padding:10px 0;border-bottom:.5px solid rgba(147,201,211,.22)}
+  .steps li::before{content:counter(s);flex:none;width:20px;font:400 20px/1.1 'Anton';color:var(--pale)}
+  .code{will-change:transform;display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;margin-top:10px;padding:16px 18px;border:.5px solid rgba(147,201,211,.4);border-radius:14px;
+    background:rgba(203,244,249,.07);cursor:pointer;text-align:left;color:var(--ice)}
+  .code b{font:400 clamp(44px,13vw,64px)/1 'Anton';letter-spacing:.02em;font-weight:400}
+  .code > span{font:500 12px/1.3 ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase;color:var(--pale)}
+  .small{margin-top:16px;font:500 14px/1.5 'Satoshi';color:var(--pale)}
+  .small a{color:var(--pale)}
+
+  /* the footer: small, a quiet strip */
+  footer{position:relative;z-index:1;background:var(--navy);color:var(--ice);padding:14px 20px calc(14px + env(safe-area-inset-bottom))}
+  footer h4{font:400 14px/1 'Anton';text-transform:uppercase;letter-spacing:.01em;margin:0 0 6px}
+  footer p{margin:0;font:500 11.5px/1.5 'Satoshi';color:var(--pale)}
+  footer a{color:var(--ice);text-decoration:none}
+  footer small{display:block;margin-top:4px;font:500 10px/1.4 'Satoshi';color:var(--pale);opacity:.55}
+  .hud{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:8999;font:10.5px/1.35 ui-monospace,Consolas,monospace;color:var(--navy);
+    background:rgba(241,240,235,.88);border:1px solid rgba(8,19,57,.15);border-radius:6px;padding:5px 7px;pointer-events:none;white-space:pre;opacity:0;transition:opacity .35s}
+</style>
+</head>
+<body>
+<canvas id="field"></canvas>
+<a class="brand" href="hero4.html" aria-label="Mind and Behaviour Clinic, home"><span>Mind &amp;</span><span>Behaviour</span><span>Clinic</span></a>
+<button class="menu" id="menu" aria-label="Menu"><svg viewBox="0 0 20 20"></svg></button>
+
+<main>
+  <section class="top"><h1><span class="m"><span>Visit &amp;</span></span><span class="m"><span>Consult</span></span></h1></section>
+
+  <section class="ways">
+    <div class="way" id="wIn">
+      <button class="wh" aria-expanded="false" aria-controls="bIn">
+        <span class="tt"><b>In person</b><small>Kankarbagh, Patna</small></span>
+        <canvas id="gWalk" aria-hidden="true"></canvas><i class="pm" aria-hidden="true"></i>
+      </button>
+      <div class="wb" id="bIn"><div class="wbi">
+        <div class="blk">
+          <span class="eyebrow">Hours</span>
+          <dl class="hours body"><dt>Monday – Friday</dt><dd>8:30 AM – 7:00 PM</dd><dt>Saturday</dt><dd>8:30 AM – 6:00 PM</dd></dl>
+        </div>
+        <div class="blk">
+          <p class="body" style="margin:0">Please call reception before you arrive.</p>
+          <a class="big" href="tel:+918969669118">+91 89696 69118</a><br>
+          <a class="sub" href="tel:+9106123555060">or 0612 355 5060</a>
+        </div>
+        <div class="blk mapb">
+          <div class="mapw">
+            <div class="mstage"><canvas id="mapCv" aria-label="Map: Mind and Behaviour Clinic in Kankarbagh, near Gravity Mall and Manju Sinha Smriti Park"></canvas></div>
+            <a class="navb" id="navb" href="https://www.google.com/maps/dir/?api=1&amp;destination=25.601648,85.156080" target="_blank" rel="noopener" aria-label="Navigate to the clinic in Google Maps">
+              <span class="ng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z"/><path d="M9 4v14M15 6v4"/><path d="M18 13.2c0 2-2.6 4.3-2.6 4.3s-2.6-2.3-2.6-4.3a2.6 2.6 0 0 1 5.2 0Z"/><circle cx="15.4" cy="13.2" r=".8"/></svg></span>
+              <span class="nl">Navigate</span></a>
+          </div>
+          <p class="osm">Map data © OpenStreetMap contributors</p>
+          <p class="body addr">G53, People's Cooperative Colony, Kankarbagh, Patna 800020. Near Manju Sinha Smriti Park.</p>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="way" id="wOn">
+      <button class="wh" aria-expanded="false" aria-controls="bOn">
+        <span class="tt"><b>Online</b><small>HealthPlix, from anywhere</small></span>
+        <canvas id="gPhone" aria-hidden="true"></canvas><i class="pm" aria-hidden="true"></i>
+      </button>
+      <div class="wb" id="bOn"><div class="wbi">
+        <div class="blk"><i class="hplix" role="img" aria-label="HealthPlix"></i></div>
+        <div class="blk">
+          <ol class="steps">
+            <li><span>Download the HealthPlix app.</span></li>
+            <li><span>Register, or log in to your account.</span></li>
+            <li><span>Find Dr. Manish Kumar with the doctor code below.</span></li>
+            <li><span>Book your online appointment.</span></li>
+          </ol>
+        </div>
+        <div class="blk">
+          <button class="code" id="code" aria-label="Doctor code HP1014, tap to copy"><b>HP1014</b><span id="codeLbl">Doctor code · tap to copy</span></button>
+          <a class="lnk" href="https://app.healthplix.com/" target="_blank" rel="noopener">Get the HealthPlix app <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9L9 3M4 3h5v5"/></svg></a>
+          <p class="small">Help with booking: <a href="tel:18001020127">1800 1020 127</a> · <a href="mailto:support@healthplix.com">support@healthplix.com</a></p>
+        </div>
+      </div></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <h4>Mind and Behaviour Clinic</h4>
+  <p>G53, People's Cooperative Colony, Kankarbagh, Patna 800020</p>
+  <p><a href="tel:+918969669118">+91 89696 69118</a></p>
+  <p>Mon – Fri 8:30 AM – 7 PM · Sat 8:30 AM – 6 PM</p>
+  <small>Map data © OpenStreetMap contributors</small>
+</footer>
+
+<div class="hud" id="hud"></div>
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/CustomEase.min.js"></script>
+<script type="module" src="visit.js"></script>
+</body>
+</html>
