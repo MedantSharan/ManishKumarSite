@@ -9,6 +9,12 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wdth,wght@62..125,400..900&display=swap">
 <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap">
 <link rel="stylesheet" href="vendor/lenis.css">
+<script>/* arriving through a page transition (transition.js): start empty, like the preloader */
+  try { if (Date.now() - (+sessionStorage.getItem('mb-transition') || 0) < 6000) document.documentElement.classList.add('tr-in'); } catch (e) {}</script>
+<style>
+  /* no flash: until the landing is set up, only the field shows (the page's HTML would otherwise paint finished for a moment) */
+  html.tr-in body > :not(#field):not(.lp):not(.lp-btn):not(.lp-toast){visibility:hidden !important}
+</style>
 <link rel="preload" as="image" href="../assets/img/hero/doctor_front_ai_nobg.webp">
 <style>
   /* PALETTE (sampled from assets/img/logo/logo.png; do not add colours without the curators):

@@ -45,7 +45,7 @@ export const MENU_S = {
   mCloseT:  { v: .55, min: .2, max: 2, step: .01, g: 'menu', h: 'pane goes back up, s (power3.inOut)' },
 };
 
-export const PAGES = [['Home', 'hero4.html'], ['About', '#'], ['Visit & Consult', '#'], ['Treatments', '#']];
+export const PAGES = [['Home', 'hero4.html'], ['About', 'about.html'], ['Visit & Consult', '#'], ['Treatments', '#']];
 
 const CSS = `
 .gm-pane{position:fixed;z-index:42;left:0;top:0;width:100%;height:calc(var(--gm-nh) + env(safe-area-inset-top));
@@ -183,6 +183,8 @@ export function glassMenu({ P, button, current = 'Home', onOpen = () => {}, onCl
   });
 
   // setFrost(0..1): how frosted the closed strip is (hero4 ramps it with scroll so the title starts clean)
-  return { setOpen, isOpen: () => open, setFrost: f => { ST.frost = Math.min(1, Math.max(0, f)); }, applyVars, dots: [...svg.querySelectorAll('rect')], pane, content,
+  // closeDur(): the whole exit (lines sink 0.6 s + stagger; the pane goes up from 0.45 s for closeT)
+  const closeDur = () => Math.max(.6 + .05 * (lines.length - 1), .45 + P.mCloseT);
+  return { closeDur, setOpen, isOpen: () => open, setFrost: f => { ST.frost = Math.min(1, Math.max(0, f)); }, applyVars, dots: [...svg.querySelectorAll('rect')], pane, content,
     onParam: k => { applyVars(); if (k === 'mReach' && open) ST.E = innerHeight * P.mReach; } };
 }

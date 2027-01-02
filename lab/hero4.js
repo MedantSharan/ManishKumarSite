@@ -13,6 +13,9 @@
 import Lenis from './vendor/lenis.mjs';
 import { live, panel, clamp, mix, smooth, hex, tone3 } from './lab.js';
 import { MENU_S, glassMenu } from './glassmenu.js';   // the navbar + glass menu, shared by every page
+import { TR_S, initTransitions, arrived, TR, NEUTRAL, settleField } from './transition.js';   // page transitions, shared
+// the field runs on wall time (as field.js on the other pages), so its drift carries on unbroken across a transition
+const CLK = (Date.now() % 1e7) / 1000 - performance.now() / 1000;
 
 const gsap = window.gsap; gsap.registerPlugin(window.CustomEase);
 CustomEase.create('chande', 'M0,0 C0.625,0.05 0,1 1,1');
@@ -140,7 +143,7 @@ const S = {
   grain:     { v: .045, min: 0, max: .3, step: .005, g: 'photo' },
   duoC:      { v: 1.4, min: .2, max: 3, g: 'photo', h: 'duo-tone contrast while pixelating' },
 };
-Object.assign(S, MENU_S, {
+Object.assign(S, MENU_S, TR_S, {
   // the navbar strip starts clean (the big title sits under it) and frosts up slowly with scroll (curators 2027-01-02)
   navFrostAt:  { v: .35, min: 0, max: 2, step: .01, g: 'menu', h: 'navbar starts to frost at … screens of scroll' },
   navFrostEnd: { v: 1.1, min: .1, max: 3, step: .01, g: 'menu', h: 'navbar fully frosted at … screens' },
@@ -162,6 +165,9 @@ const lenis = new Lenis({ lerp: .1 });
 gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0);
 lenis.stop();
 const scrollPos = () => lenis.animatedScroll ?? scrollY;
+// arriving from another page: no preloader; the field is already there and he builds straight in (curators 2027-01-02)
+const ARR = arrived();
+initTransitions({ P, chrome: ['#titleX', '.menu'], scroll: scrollPos, onLeave: () => lenis.stop(), before: () => { if (!MENU.isOpen()) return 0; const d = MENU.closeDur(); MENU.setOpen(false); return d * P.trAfter; } });
 
 // ---------- text ----------
 const nameEl = $('name'), subEl = $('sub');
@@ -419,7 +425,7 @@ function layout() {
 // ---------- the ripple field ----------
 const field = $('field'), fx = field.getContext('2d');
 const drops = [];
-function drop(x, y, A, t = performance.now() / 1000) { drops.push({ x, y: y + scrollPos() * P.fieldPar, A, t }); if (drops.length > 10) drops.shift(); }
+function drop(x, y, A, t = performance.now() / 1000 + CLK) { drops.push({ x, y: y + scrollPos() * P.fieldPar, A, t }); if (drops.length > 10) drops.shift(); }
 let loadP = 0, rest = 0, lavaIn = 0;
 // the dither logo (v2): logo-dots.json drawn into the field's own cells while it loads; dissolves in Bayer order on enter
 const BAY4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
@@ -441,10 +447,10 @@ function sampleLogo() {
 const cA = [0, 0, 0], cB = [0, 0, 0];
 function drawField(t, s, Z, fold) {
   fx.setTransform(dpr, 0, 0, dpr, 0, 0); fx.clearRect(0, 0, W, H);
-  const st = P.grid, fs = s * P.fieldPar, oy = -(fs % st), ox = (W % st) / 2, k = 2 * Math.PI / P.wave, w2 = P.width * P.width;
+  const N = TR.N, st = P.grid, fs = s * P.fieldPar, oy = mix(-(fs % st), 0, N), ox = (W % st) / 2, k = 2 * Math.PI / P.wave, w2 = P.width * P.width;
   const cx = W / 2, cy = H / 2, maxR = Math.hypot(cx, cy), showR = smooth(0, 1, loadP) * (maxR + 160);
-  const baseA = mix(P.alpha, P.restAlpha, rest), live = drops.filter(d => t - d.t < P.decay * 3.5);
-  const zk = Z.k * P.lava, irx = 1 / Z.rx, iry = 1 / Z.ry, ls = P.lavaSpeed;
+  const baseA = mix(mix(P.alpha, P.restAlpha, rest), NEUTRAL.alpha, N), wt = Z.wt * (1 - N), swl = mix(P.swell, NEUTRAL.swell, N), live = drops.filter(d => t - d.t < P.decay * 3.5);
+  const zk = Z.k * P.lava * (1 - N), irx = 1 / Z.rx, iry = 1 / Z.ry, ls = P.lavaSpeed;
   const logoOn = LG.lc && LG.out < 1 && LG.fade > 0 && s < 2;
   // the glow: one soft pale ellipse under the zone
   if (zk > .01 && P.glow > 0) {
@@ -473,10 +479,11 @@ function drawField(t, s, Z, fold) {
     let z = h * (1 - .7 * V) + P.noise * n * .6;
     if (fold > 0) z = mix(z, P.sineAmp * (.6 * Math.sin(x * .016 + gy * .005 - t * P.sineSpeed + 1.3 * n) + .3 * n), fold);
     if (V > 0) z += V * lavaN(x, gy);
+    if (N > 0) { const nN = Math.sin(x * .011 + t * .33 + 1.7 * Math.sin(y * .008 - t * .21)) * Math.sin(y * .012 - t * .26 + 1.3 * Math.sin(x * .007 + t * .17)); z = mix(z, P.noise * nN * .6, N); }
     // the card weighs on the ground: wide slow rings from its edges, bigger and more accented dots near it
     let wp = 0;
-    if (Z.wt > 0) { const ddx = Math.max(Math.abs(x - Z.wx) - Z.whw, 0), ddy = Math.max(Math.abs(y - Z.wy) - Z.whh, 0), dd = Math.sqrt(ddx * ddx + ddy * ddy);
-      wp = Z.wt * Math.exp(-dd / P.weightReach); z += wp * P.weightAmp * Math.sin(dd * .045 - t * 1.1); }
+    if (wt > 0) { const ddx = Math.max(Math.abs(x - Z.wx) - Z.whw, 0), ddy = Math.max(Math.abs(y - Z.wy) - Z.whh, 0), dd = Math.sqrt(ddx * ddx + ddy * ddy);
+      wp = wt * Math.exp(-dd / P.weightReach); z += wp * P.weightAmp * Math.sin(dd * .045 - t * 1.1); }
     rampInto(cA, RAMP, .35 + z * .55 + wp * .22);
     let a = clamp(baseA * (1 + .9 * z) * (1 + .9 * wp)) * vis;
     if (V > 0) {
@@ -486,7 +493,7 @@ function drawField(t, s, Z, fold) {
       cA[0] += (cB[0] - cA[0]) * V; cA[1] += (cB[1] - cA[1]) * V; cA[2] += (cB[2] - cA[2]) * V;
       a = mix(a, clamp(P.lavaAlpha * (1 + .5 * z)) * vis, V);
     }
-    let rad = Math.max(.15, P.dot * (1 + P.swell * z) * (1 + .25 * V) * (1 + .45 * wp));
+    let rad = Math.max(.15, P.dot * (1 + swl * z) * (1 + .25 * V) * (1 + .45 * wp));
     if (lw > 0) { const q3 = lq * 3, rl = st * .56 * Math.sqrt(Math.min(1, lc * P.logoFill));   
       rad = mix(rad, rl, lw); }   // monochrome: same colour and strength as the field dots; only the dot size draws the shape
     if (a < .01) continue;
@@ -623,7 +630,8 @@ async function load() {
 }
 const tPre = gsap.timeline({ delay: .15 }).to(preSpans, { yPercent: 0, duration: P.textDur * .5, ease: 'power3.out', stagger: P.lineStag });
 function enter() {
-  entered = true; tPre.kill();                               // the intro tween must not fight the exit (that was the stuck "100")
+  entered = true; tPre.kill(); settleField(2.4, .3);   // arrived through a transition: the neutral field settles into home's
+  requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('tr-in')));   // the landing is in its start state now                               // the intro tween must not fight the exit (that was the stuck "100")
   // one continuous landing: the morph (dots appear → resolution refines → photo) runs m0 → m1; from zoomAt of the way the camera
   // moves in (he grows from photoFrom, the name block from nameFrom, nearer grows more), the back title slides down from above
   // the screen as one block (no slot machine) and the name block rises out of its masks; everything lands as the photo resolves
@@ -747,7 +755,8 @@ gsap.ticker.add(() => {
   // the ring starts turning while the cards are still floating in (spinAt), slowly, and speeds up to its cruise as it completes
   if (RING.sc >= P.spinAt && !RING.drag && !FOC.on && !RING.snap?.isActive() && now - RING.last > 2 && !reduced)
     RING.rot += dt * 360 / P.ringSpin * mix(P.spinStart, 1, smooth(P.spinAt, RING.doneAt + .25, RING.sc));
-  if (!entered) {
+  if (!entered && ARR) { loadP = 1; LG.fade = 0; $('pre').style.visibility = 'hidden'; if (ready) enter(); }
+  else if (!entered) {
     const tp = clamp(t / P.minLoad), ep = tp < .5 ? 2 * tp * tp : 1 - Math.pow(-2 * tp + 2, 2) / 2;
     if (ready && readyAt === null) readyAt = now;
     const tail = readyAt === null ? 0 : clamp((now - readyAt) / .45);
@@ -952,7 +961,7 @@ gsap.ticker.add(() => {
   aboutLay.style.transformOrigin = `${f2(COL.cx)}px ${f2(COL.cy)}px`;
   aboutLay.style.transform = `perspective(1100px) translate3d(${f2(cam.x * P.parX * .45)}px,${f2(cam.y * P.parY * .45 - u - drift)}px,${f2(-P.depth * .5 * k)}px) rotateY(${(-k * P.cardRot + cam.x * P.parRot).toFixed(3)}deg) rotateX(${(k * 2.5 - cam.y * P.parRot * .6).toFixed(3)}deg)`;
 
-  drawField(now, s, Z, fold);
+  drawField(now + CLK, s, Z, fold);
   if (REV.appear > 0) drawCard(t);
 });
 
@@ -962,4 +971,4 @@ titleX.onclick = () => lenis.scrollTo(0, { duration: 1.6, easing: x => 1 - Math.
 glInit(); layout(); load();
 addEventListener('resize', () => layout());
 // only what is still being worked on; every other group is decided (the values above are the approved ones)
-panel(S, DEF, { title: 'hero v4', actions: { replay: () => location.reload() }, onChange: k => { layout(); MENU.onParam(k); }, groups: ['menu', 'focus', 'landing', 'deck', 'card art'] });
+panel(S, DEF, { title: 'hero v4', actions: { replay: () => location.reload() }, onChange: k => { layout(); MENU.onParam(k); }, groups: ['transition', 'menu', 'focus', 'landing', 'deck', 'card art'] });
