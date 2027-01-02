@@ -24,6 +24,14 @@ Done in this order. Steps 2 and 3 run side by side.
      - The footer sits under this fold.
 4. **Transitions from the menu to each page, made smooth.** It should be good enough by end of day.
 
+## Next (from 2027-01-02, evening)
+- **Gallery side photos:** the breathing dither of the focus-mode side cards, plus chromatic aberration growing toward their edges; the centre photo stays clear.
+- **Gallery drag:** a sideways drag or flick with momentum that snaps to a photo (vertical swipes stay the page's scroll).
+- **Visit & Consult scaffold:** the ending's "Book online" link already points to `visit.html`, which doesn't exist yet. It shows the steps for an online consultation.
+- **Treatments scaffold,** then link both pages in the menu (they go to `#` now).
+- Location is dropped from the home page (decided 2027-01-02). The hero buttons were scrapped; the ending has Book online, Call and Email.
+- **Gallery → navy with the seams:** the grid's seams should take part in the transition, with our round dither dots. Options on the table: (1) navy dots come out of the seams and spread into the photos, (2) the seams open and show navy, (3) pale dots light the seams, then navy spreads. For now it dithers straight into navy (the fallback). The merge and shader tries are in the 2027-01-02 session log.
+
 ## Pages
 | Page | What goes in it |
 |---|---|

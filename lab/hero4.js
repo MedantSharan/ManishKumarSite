@@ -92,6 +92,24 @@ const S = {
   galRad:    { v: 0, min: 0, max: 30, step: 1, g: 'gallery', h: 'px photo corner radius (0 = sharp)' },
   galPar:    { v: .24, min: 0, max: .26, step: .01, g: 'gallery', h: 'sideways parallax: a photo drifts in its frame as it moves (the photo has 28% spare each side)' },
   galParY:   { v: .12, min: 0, max: .14, step: .01, g: 'gallery', h: 'up/down parallax (16% spare)' },
+  // The ending: screens counted from the end of the ring (same origin as the gallery); the last part is timed
+  endBleedAt:{ v: 2.35, min: 1, max: 6, step: .01, g: 'ending', h: 'screens: the photos bleed into navy through the transition dots' },
+  endBleedLen:{ v: 1, min: .2, max: 3, step: .05, g: 'ending' },
+  endDotsAt: { v: 3.3, min: 1, max: 7, step: .01, g: 'ending', h: 'screens: pale breathing dots come up on the navy' },
+  endLineAt: { v: 3.55, min: 1, max: 7, step: .01, g: 'ending', h: 'screens: the eyebrow and "Give your mind the care it deserves" dither-fade in' },
+  endLineLen:{ v: .5, min: .1, max: 2, step: .05, g: 'ending' },
+  endLinksAt:{ v: 4, min: 1, max: 7, step: .01, g: 'ending', h: 'screens: the three links rise in, then each rolls once (quynh.moe re-enter), one after the other' },
+  endBandAt: { v: 4.15, min: 1, max: 7, step: .01, g: 'ending', h: 'screens: the logo lane dither-fades in (it is always moving)' },
+  endTrigAt: { v: 4.8, min: 1.5, max: 8, step: .01, g: 'ending', h: 'screens: from here it is timed: the cuboid pulls back onto the "i" and the page is back at the start' },
+  endZoomT:  { v: 2.6, min: .8, max: 6, step: .05, g: 'ending', h: 's: the pull back (half turn, land on the dot)' },
+  endGhostAt:{ v: .3, min: 0, max: 1, step: .01, g: 'ending', h: 'share of the pull back when the navbar logo starts to leave' },
+  endDepth:  { v: .55, min: .1, max: 1.5, step: .05, g: 'ending', h: 'cuboid thickness, share of the dot\'s width' },
+  blobAmp:   { v: .8, min: 0, max: 2, step: .05, g: 'ending', h: 'breathing dither weight behind the links' },
+  ebLogoH:   { v: 40, min: 20, max: 80, step: 1, g: 'ending', h: 'px: logo height in the lane' },
+  ebGap:     { v: 56, min: 16, max: 140, step: 1, g: 'ending', h: 'px between logos' },
+  snap:      { v: 'on', opts: ['on', 'off'], g: 'snap', h: 'stopped mid-transition: glide to the nearest full screen' },
+  snapIdle:  { v: .8, min: .2, max: 3, step: .05, g: 'snap', h: 's of stillness before it glides' },
+  snapT:     { v: 1.5, min: .5, max: 4, step: .05, g: 'snap', h: 's the glide takes (plus .5 s per screen it travels, up to 1 s more)' },
   galTapT:   { v: 1.2, min: .3, max: 3, step: .05, g: 'gallery', h: 's a tapped photo takes to come to the centre (land ease)' },
   morphLen:  { v: 1.9, min: .6, max: 4, step: .05, g: 'landing', h: 's: dots appear → full-resolution photo (the whole morph)' },
   zoomAt:    { v: .6, min: 0, max: .95, step: .01, g: 'landing', h: 'share of the morph when the zoom + titles start (they all land as it ends)' },
@@ -146,11 +164,11 @@ const S = {
   mqTo:      { v: .46, min: 0, max: 1.5, step: .01, g: 'timing', h: 'screens of scroll: banner settled' },
   shineTo:   { v: .42, min: 0, max: 1.5, step: .01, g: 'timing', h: 'screens of scroll: fully a card' },
   dotMode:   { v: 'grouped', opts: ['grouped', 'original'], g: 'performance', h: 'field dots: grouped by colour (lighter), or exactly as before 2 Jan (compare the smoothness)' },
-  hud:       { v: 'on', opts: ['on', 'off'], g: 'timing', h: 'live scroll numbers (bottom-left)' },
+  hud:       { v: 'on', opts: ['on', 'off'], g: 'timing', h: 'scroll position in screens (bottom-left), while scrolling' },
 
   backTop:   { v: 4.5, min: 0, max: 40, step: .5, g: 'layout', h: 'svh' },
   backFit:   { v: .89, min: .4, max: 1.2, g: 'layout' },
-  navPx:     { v: 21, min: 10, max: 30, step: .5, g: 'layout' },
+  navPx:     { v: 14, min: 10, max: 30, step: .5, g: 'layout' },
   imgH:      { v: 76, min: 40, max: 100, step: .5, g: 'layout', h: 'svh' },
   nameTop:   { v: 69, min: 30, max: 92, step: .5, g: 'layout', h: 'svh' },
   nameFit:   { v: .84, min: .3, max: 1.2, g: 'layout' },
@@ -289,6 +307,70 @@ for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
 const galChars = splitChars(galT.querySelector('.m > span'));
 gsap.set(galChars, { yPercent: 110 });
 const galTL = gsap.timeline({ paused: true }).to(galChars, { yPercent: 0, duration: P.textDur, ease: 'power3.out', stagger: P.charStag });   // the title's rise
+// ---------- the ending ----------
+const endFold = $('endFold'), endCv = $('endCv'), ecx = endCv.getContext('2d'), endEye = $('endEye'), endBand = $('endBand'), ebLbl = $('ebLbl'), ebLane = $('ebLane'), ebList = $('ebList'), ebWave = $('ebWave').firstChild;
+// the logo lane: [file, name, width/height of the mask, size (evens out seals and wide lockups)]
+const LOGOS = [['ips', 'Indian Psychiatric Society', 429 / 160, .9],
+  ['pmch-patna', 'Patna Medical College and Hospital', 139 / 160, 1.1, ['Patna Medical', 'College & Hospital']],
+  ['apa', 'American Psychiatric Association', 503 / 160, .62], ['republic-tv', 'Republic TV', 1, .95],
+  ['cip-ranchi', 'Central Institute of Psychiatry, Ranchi', 161 / 160, 1.1, ['Central Institute', 'of Psychiatry']],
+  ['paras-health', 'Paras Health', 624 / 160, .6],
+  ['dps-patna', 'Delhi Public School, Patna', 130 / 160, 1.05, ['Delhi Public', 'School']], ['radio-mirchi', 'Radio Mirchi', 373 / 160, .8]];   // seals with a set name kept apart
+// the seals (no name in the mark) get their name set beside them, as IPS and APA have theirs: stacked caps, the block as tall
+// as the seal's middle, in the logo's colour
+ebList.innerHTML = LOGOS.map(([f, n, ar, k, tx]) => { const u = `url(../assets/img/affiliations/${f}.png)`;
+  return `<li class="ebItem" data-ar="${ar}" data-k="${k}"><i class="ebLogo" style="-webkit-mask-image:${u};mask-image:${u}"></i>` +
+    (tx ? `<span class="ebTxt" aria-hidden="true">${tx.map(l => `<span>${l.replace('&', '&amp;')}</span>`).join('')}</span>` : '') + `<span class="ebName">${n}</span></li>`; }).join('');
+// the vault's s002 (oneten) wavy sponsors marquee, ported with its numbers: 100 px/s × a width factor, each logo rides a sine
+// wave along the lane, scroll speeds it up (1 + .0075 × px/s) and turns it with the scroll direction, a drag flings it (≤ 75×)
+const MQ = { src: [...ebList.children], M: 0, x: 1, b: 1, A: -1, g: 0, y: 1, v: 1, z: .5, it: [], drag: null };
+function mqBuild() {
+  const [, z, pw] = [[992, 1, 1], [768, .75, 1], [480, .6, .75], [0, .5, .75]].find(([e]) => W >= e); MQ.z = z;
+  const h = P.ebLogoH;
+  for (const li of MQ.src) { const k = +li.dataset.k, ar = +li.dataset.ar, lw = h * k * ar, lh = h * k, lg = li.firstChild;
+    lg.style.width = lw + 'px'; lg.style.height = lh + 'px'; li.style.height = lh + 'px'; li.style.padding = `0 ${P.ebGap / 2}px`;
+    // the seals' names: caps as tall as IPS's and APA's lettering
+    const tx = li.querySelector('.ebTxt'); if (tx) { tx.style.fontSize = (P.ebLogoH * .19) + 'px'; tx.style.marginLeft = (lh * .2) + 'px'; } }
+  const add = hide => { const f = document.createDocumentFragment(); MQ.src.forEach(li => { const c = li.cloneNode(true); if (hide) c.setAttribute('aria-hidden', 'true'); f.append(c); }); ebList.append(f); };
+  ebList.innerHTML = ''; add(false); add(true);
+  const two = [...ebList.children], n = MQ.src.length; MQ.g = two[n].offsetLeft - two[0].offsetLeft;
+  for (let t = 2; t < Math.max(2, Math.ceil(W / MQ.g) + 1); t++) add(true);
+  MQ.v = two.slice(0, n).reduce((a, e) => a + e.offsetWidth, 0) / n; MQ.y = Math.max(W, 10 * MQ.v) * pw;
+  MQ.it = [...ebList.children].map(e => ({ el: e, x: e.offsetLeft, w: e.offsetWidth, h: e.firstChild.offsetHeight, ly: 1e9 }));
+}
+function mqTick(dt) {
+  if (!MQ.g) return;
+  MQ.x += ((MQ.b !== 1 ? MQ.b : 1) - MQ.x) * .1; if (MQ.b !== 1) MQ.b += (1 - MQ.b) * .1;
+  if (!reduced) MQ.M += 100 * MQ.z * MQ.x * MQ.A * dt;
+  const tX = gsap.utils.wrap(-MQ.g, 0, MQ.M), amp = .25 + (MQ.x - 1) * .01, ph = MQ.M / MQ.y * Math.PI * 2 * .25;
+  ebList.style.transform = `translate3d(${f2(tX)}px,0,0)`;
+  for (const it of MQ.it) { const r = it.x + tX; if (r + it.w < 0 || r > W) continue;
+    const y = Math.sin(r / MQ.y * Math.PI * 2 + ph) * it.h * amp; if (Math.abs(y - it.ly) > .05) { it.ly = y; it.el.style.transform = `translate3d(0,${f2(y)}px,0)`; } }
+  // the rule under the label rides the same wave (the logos' centres: their wave is read at their left edge)
+  let d = ''; const wa = P.ebLogoH * .9 * amp;
+  for (let x = -8; x <= W + 8; x += 8) d += (d ? 'L' : 'M') + x + ',' + f2(12 + Math.sin((x - MQ.v / 2) / MQ.y * Math.PI * 2 + ph) * wa);
+  ebWave.setAttribute('d', d);
+}
+ebLane.addEventListener('pointerdown', e => { MQ.drag = { id: e.pointerId, x: e.clientX }; ebLane.style.cursor = 'grabbing'; });
+addEventListener('pointermove', e => { const d = MQ.drag; if (!d || e.pointerId !== d.id) return; const dx = e.clientX - d.x; d.x = e.clientX;
+  if (dx) { MQ.A = dx > 0 ? 1 : -1; MQ.b = Math.min(1 + Math.abs(dx) / MQ.v * 50, 75); } }, { passive: true });
+const mqUp = () => { if (MQ.drag) { MQ.drag = null; ebLane.style.cursor = ''; } }; addEventListener('pointerup', mqUp); addEventListener('pointercancel', mqUp);
+const endLine = $('endLine'), endLinks = $('endLinks'), endCube = $('endCube');
+endCube.innerHTML = '<i class="ef"></i>' + '<i class="es"></i>'.repeat(6) + '<i class="eb"></i>';
+// the links: each label twice, letter by letter in masks; the roll = current up (-115%) while the copy comes up (110% → 0),
+// .5 s, .018 s stagger, power4.out (quynh.moe's hover-text), played once as each link arrives
+const ELINK = [...endLinks.querySelectorAll('.elink')].map((a, i) => {
+  const l = a.dataset.l, lab = cls => `<span class="ll ${cls}">${[...l].map(c => `<span class="lm"><span class="lc">${c === ' ' ? '&nbsp;' : esc(c)}</span></span>`).join('')}</span>`;
+  a.innerHTML = `<span class="lw"><span class="lr">${lab('cur')}${lab('nxt')}</span></span>`;
+  const cur = [...a.querySelectorAll('.cur .lc')], nxt = [...a.querySelectorAll('.nxt .lc')], lr = a.querySelector('.lr');
+  gsap.set(nxt, { yPercent: 110 }); gsap.set(lr, { yPercent: 110 });
+  const roll = gsap.timeline({ paused: true, delay: .15 + i * .22 })   // once, on entry, one after the other; then they stay put
+    .fromTo(cur, { yPercent: 0 }, { yPercent: -115, duration: .5, stagger: .018, ease: 'power4.out' }, 0)
+    .fromTo(nxt, { yPercent: 110 }, { yPercent: 0, duration: .5, stagger: .018, ease: 'power4.out' }, 0);
+  return { a, lr, roll, pr: -1, on: false, r: null };
+});
+const TK = { on: false, jumped: false, c: 0, f: 1, ghost: null, tl: null };   // the timed pull back
+const END = { dot: null, iRel: null, solid: false, vis: null, mk: '', lk: -1 };
 const GAL = { at: 9, x: 0, y: 0, tw: null, formed: false, C: null, tap: null, e: 0, want: 0, etw: null, on: null };
 // ---------- card art: the curators' images as a breathing, high-resolution dot screen ----------
 // One offscreen WebGL2 canvas draws every card that faces us, then copies into that card's own 2D canvas (one GL context for all ten).
@@ -442,9 +524,42 @@ function layout() {
   // scroll length: About + the turnover + the fan + its hold; the deck lets go after that
   const fanEnd = P.turnAt + P.turnLen + (DECK.length - 1) * P.turnLag;
   GAL.at = fanEnd + P.fanHold;
-  about.style.height = ((GAL.at + Math.max(P.galFlipAt + P.galFlipLen, P.galCenterAt + P.galCenterLen) + P.galHold) * H) + 'px';   // the ring, then the gallery, then the page moves on
+  about.style.height = ((GAL.at + P.endTrigAt + .8) * H) + 'px';   // the ring, the gallery, the ending; past endTrigAt it loops to the top   // the ring, then the gallery, then the page moves on
   galT.style.fontSize = '100px'; galT.style.fontSize = (100 * W * P.galCellW * P.galTextFit / Math.max(1, galT.querySelector('.w').offsetWidth)) + 'px';
   GAL.th = galT.offsetHeight;
+  // ---- the ending ----
+  // the dot of the "i" in "Mind": Anton's squarish dot, found in a canvas (the rows above the stem's gap), in em
+  { const x = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); x.canvas.width = 120; x.canvas.height = 140;
+    x.font = '400 100px Anton'; x.textBaseline = 'alphabetic'; const m = x.measureText('i'), asc = m.fontBoundingBoxAscent ?? 90, dsc = m.fontBoundingBoxDescent ?? 25;
+    const base = (100 - asc - dsc) / 2 + asc; x.fillStyle = '#000'; x.fillText('i', 0, base);
+    const d = x.getImageData(0, 0, 120, 140).data, row = y => { let a = 1e9, b = -1; for (let i = 0; i < 120; i++) if (d[(y * 120 + i) * 4 + 3] > 127) { a = Math.min(a, i); b = i; } return [a, b]; };
+    let y0 = -1, y1 = -1, xa = 1e9, xb = -1;
+    for (let y = 0; y < 140; y++) { const [a, b] = row(y); if (b >= 0) { if (y0 < 0) y0 = y; xa = Math.min(xa, a); xb = Math.max(xb, b); y1 = y; } else if (y0 >= 0) break; }
+    END.dot = y0 >= 0 ? { x: xa / 100, y: y0 / 100, w: (xb - xa + 1) / 100, h: (y1 - y0 + 1) / 100, cut: (y1 + 2) / 100 } : null; }
+  { const ic = TCH[0][0][1]?.parentElement; if (ic) { let ox = 0, oy = 0, el = ic; while (el && el !== titleEl) { ox += el.offsetLeft; oy += el.offsetTop; el = el.offsetParent; } END.iRel = { x: ox, y: oy }; } }
+  if (END.dot) { const dw = END.dot.w * T.F, dh = END.dot.h * T.F, dd = dw * P.endDepth;
+    Object.assign(endCube.style, { width: dw + 'px', height: dh + 'px' });
+    const sl = [...endCube.querySelectorAll('.es')];
+    endCube.querySelector('.ef').style.transform = `translateZ(${(dd / 2).toFixed(2)}px)`;
+    endCube.querySelector('.eb').style.transform = `rotateY(180deg) translateZ(${(dd / 2).toFixed(2)}px)`;
+    sl.forEach((e, j) => e.style.transform = `translateZ(${(dd / 2 - (j + 1) / (sl.length + 1) * dd).toFixed(2)}px)`);
+    END.dw = dw; END.dh = dh; }
+  endCv.width = Math.round(W * dpr); endCv.height = Math.round(H * dpr);
+  // the navy page, on one left margin: eyebrow, the line (sized to read), the links; the logo lane near the bottom.
+  // The top group sits a little above the middle of the space the lane leaves.
+  { const ML = Math.max(24, (W - 1120) / 2), CWd = W - 2 * ML;
+    endLine.style.fontSize = '100px'; const lf = Math.min(128, 100 * CWd / Math.max(1, endLine.scrollWidth)); endLine.style.fontSize = lf + 'px';
+    const lkf = Math.round(Math.max(24, Math.min(34, lf * .4))); ELINK.forEach(L => L.a.style.fontSize = lkf + 'px');
+    const lh = Math.round(P.ebLogoH * 1.1 * 1.6); ebLane.style.height = ebList.style.height = lh + 'px';
+    ebLbl.style.marginLeft = ebLbl.style.marginRight = ML + 'px';
+    const bandTop = H - endBand.offsetHeight - Math.max(24, H * .05); endBand.style.top = bandTop + 'px';
+    const eyeH = endEye.offsetHeight, g1 = Math.round(Math.max(14, lf * .26)), lineH = endLine.offsetHeight, g2 = Math.round(Math.max(32, lf * .62)), linksH = endLinks.offsetHeight;
+    const gh = eyeH + g1 + lineH + g2 + linksH, a0 = 72, a1 = bandTop - 32, gy = a0 + Math.max(0, (a1 - a0 - gh) * .42);
+    endEye.style.left = endLine.style.left = endLinks.style.left = ML + 'px';
+    endEye.style.top = gy + 'px'; endLine.style.top = (gy + eyeH + g1) + 'px'; endLinks.style.top = (gy + eyeH + g1 + lineH + g2) + 'px';
+    mqBuild(); }
+  // the texts' boxes: the pale dots thin out and stop short of them, so nothing sits on the letters
+  endRects();
   // the lens's mask: the word drawn into a canvas from the DOM letters' own places (same font, same spacing), once per layout
   { const r0 = galT.getBoundingClientRect(), fsz = parseFloat(galT.style.fontSize), dp = Math.min(2, devicePixelRatio || 1);
     const cv = document.createElement('canvas'); cv.width = Math.round(W * dp); cv.height = Math.max(1, Math.round(GAL.th * dp));
@@ -457,7 +572,7 @@ function layout() {
     st.webkitMaskImage = st.maskImage = url; st.height = GAL.th + 'px';
     st.backdropFilter = st.webkitBackdropFilter = `blur(${P.lensBlur}px) brightness(${P.lensBright}) saturate(${P.lensSat})`;
     st.background = `url(${ev.toDataURL()}) 0 0 / 100% 100% no-repeat, rgba(241,240,235,${P.lensTint})`; }
-  for (const c of GCELL) Object.assign(c.el.style, { width: (W * P.galCellW) + 'px', height: (H * P.galCellH) + 'px' });
+  for (const c of GCELL) { Object.assign(c.el.style, { width: (W * P.galCellW) + 'px', height: (H * P.galCellH) + 'px' }); }
   for (const d of DECK) { Object.assign(d.el.style, { left: FR.l + 'px', top: FR.t + 'px', width: FR.w + 'px', height: FR.h + 'px' }); d.el.querySelectorAll('.gr').forEach(g => g.style.backgroundImage = GRAIN_URL); }
   Object.assign(sblock.style, { left: '24px', width: (W - 48) + 'px', top: (P.specTop / 100 * H) + 'px', visibility: 'visible' });
   const cw = W * P.ringW; FAN = { x: W / 2, y: H * .52 + 40, s: cw / FR.w, R: cw * P.ringR, step: 360 / DECK.length };
@@ -506,6 +621,7 @@ function sampleLogo() {
 const cA = [0, 0, 0], cB = [0, 0, 0];
 function drawField(t, s, Z, fold) {
   DOTS.mode = P.dotMode;
+  const BL = Z.blobs && Z.blobs.length ? Z.blobs : null;
   const p_grid = P.grid, p_fieldPar = P.fieldPar, p_wave = P.wave, p_width = P.width, p_alpha = P.alpha, p_restAlpha = P.restAlpha, p_swell = P.swell, p_decay = P.decay, p_lava = P.lava, p_lavaSpeed = P.lavaSpeed, p_glow = P.glow, p_speed = P.speed, p_noise = P.noise, p_sineAmp = P.sineAmp, p_sineSpeed = P.sineSpeed, p_weightReach = P.weightReach, p_weightAmp = P.weightAmp, p_lavaAlpha = P.lavaAlpha, p_dot = P.dot, p_logoFill = P.logoFill, p_lift = P.lift, p_lavaDense = P.lavaDense;   // params read once per frame (each P.x read is a Proxy call)
   fx.setTransform(dpr, 0, 0, dpr, 0, 0); fx.clearRect(0, 0, W, H);
   const N = TR.N, st = p_grid, fs = s * p_fieldPar, oy = mix(-(fs % st), 0, N), ox = (W % st) / 2, k = 2 * Math.PI / p_wave, w2 = p_width * p_width;
@@ -545,6 +661,8 @@ function drawField(t, s, Z, fold) {
     let wp = 0;
     if (wt > 0) { const ddx = Math.max(Math.abs(x - Z.wx) - Z.whw, 0), ddy = Math.max(Math.abs(y - Z.wy) - Z.whh, 0), dd = Math.sqrt(ddx * ddx + ddy * ddy);
       wp = wt * Math.exp(-dd / p_weightReach); z += wp * p_weightAmp * Math.sin(dd * .045 - t * 1.1); }
+    if (BL) for (let bi = 0; bi < BL.length; bi++) { const b = BL[bi], bx = Math.max(Math.abs(x - b.x) - b.hw, 0), by = Math.max(Math.abs(y - b.y) - b.hh, 0), bd = Math.sqrt(bx * bx + by * by);
+      if (bd < b.r * 5) { const q = b.k * Math.exp(-bd / b.r); wp += q; z += q * .5 * Math.sin(bd * .07 - t * 1.6 + bi * 2); } }   // a blob of breathing dither around each button
     rampInto(cA, RAMP, .35 + z * .55 + wp * .22);
     let a = clamp(baseA * (1 + .9 * z) * (1 + .9 * wp)) * vis;
     if (V > 0) {
@@ -717,6 +835,57 @@ function enter() {
   if (reduced) tl.progress(1);
 }
 
+// ---------- the ending: pale dots on the navy, and the timed pull back ----------
+// the texts' boxes, measured again whenever the navy comes up (fonts are in by then, so the boxes are right):
+// the pale dots stop short of the eyebrow, the line and the label; the links get a breathing blob of dots behind them
+function endRects() {
+  const box = (el, px, py) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, hw: r.width / 2 + px, hh: r.height / 2 + py }; };
+  END.clear = [endEye, endLine, ebLbl].map(el => box(el, 10, 8));
+  END.blobs = ELINK.map(L => ({ ...box(L.a, 6, 2), r: 26 }));
+}
+const PRAMP = ['#16305a', '#2f5a86', '#5d9fb6', '#93c9d3', '#dff3f5'].map(hex), cE = [0, 0, 0];
+function drawEnd(t, amt) {
+  const c = ecx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const st = P.grid, ox = (W % st) / 2, B = END.clear || [], BL = END.blobs || [], br = P.blobAmp * (reduced ? 1 : .7 + .3 * Math.sin(t * 2.2));
+  for (let y = 0; y < H + st; y += st) for (let x = ox; x < W; x += st) {
+    const n = Math.sin(x * .011 + t * .33 + 1.7 * Math.sin(y * .008 - t * .21)) * Math.sin(y * .012 - t * .26 + 1.3 * Math.sin(x * .007 + t * .17));
+    let z = P.noise * n * .6, w = 0, k = 1;
+    for (let i = 0; i < BL.length; i++) { const b = BL[i], bx = Math.max(Math.abs(x - b.x) - b.hw, 0), by = Math.max(Math.abs(y - b.y) - b.hh, 0), bd = Math.sqrt(bx * bx + by * by);
+      if (bd < b.r * 5) { const q = br * (.85 + .15 * Math.sin(t * 1.7 + i * 2)) * Math.exp(-bd / b.r); w += q; z += q * .5 * Math.sin(bd * .07 - t * 1.6 + i * 2); } }
+    for (let i = 0; i < B.length; i++) { const b = B[i], bx = Math.max(Math.abs(x - b.x) - b.hw, 0), by = Math.max(Math.abs(y - b.y) - b.hh, 0);
+      if (bx < 24 && by < 24) k = Math.min(k, Math.sqrt(bx * bx + by * by) / 24); }   // 0 on the text, back to full 24 px out
+    const a = clamp(.3 * (1 + .9 * z) * (1 + 1.1 * w)) * amt * k; if (a < .01) continue;
+    rampInto(cE, PRAMP, .3 + z * .5 + w * .35);
+    dotPut(cE, a, x, y - z * P.lift, Math.max(.15, P.dot * (1 + 1.2 * z) * (1 + .6 * w)));
+  }
+  dotFlush(c);
+}
+function takeover() {
+  TK.on = true; TK.jumped = false; TK.c = 0; TK.f = 1; lenis.stop();
+  // a stand-in for the docked title, so it can exit as the dot lands (the real one goes back to the top with the page)
+  const gh = titleX.cloneNode(true); gh.removeAttribute('id'); gh.removeAttribute('aria-label'); Object.assign(gh.style, { pointerEvents: 'none', zIndex: 44 }); gh.classList.remove('on');
+  document.body.append(gh); TK.ghost = gh;
+  const iCh = TCH[0][0][1], cut = END.dot ? END.dot.cut * T.F : 0;
+  const Z = P.endZoomT, tl = gsap.timeline(), landed = () => {   // the dot has landed: the real dot takes over, scroll is free (the name is still rising)
+    iCh.style.clipPath = ''; endCube.style.visibility = 'hidden'; gh.remove(); TK.ghost = null; TK.on = false; TK.cam = null;
+    GAL.etw?.kill(); GAL.e = 0; GAL.want = 0; GAL.x = GAL.y = 0; END.solid = false;
+    ELINK.forEach(L => { L.roll.pause(0); L.on = false; L.pr = -1; }); lenis.start(); };
+  TK.tl = tl;
+  tl.to(TK, { f: 0, duration: .7, ease: 'power2.out' }, 0)   // the line, the links and the pale dots go as it turns
+    .add(() => {                                                  // under the navy: back to the top of the page
+      endCube.style.visibility = 'visible'; endCube.style.zIndex = 40;
+      lenis.scrollTo(0, { immediate: true, force: true }); window.scrollTo(0, 0);
+      iCh.style.clipPath = `inset(${f2(cut)}px 0 0 0)`;          // the "i" without its dot: the cube is the dot
+      gsap.set([...nameChars, ...subChars], { yPercent: 110 });
+      TK.jumped = true;
+    }, .02)
+    .to(TK, { c: 1, duration: reduced ? 0 : Z, ease: 'power3.inOut' }, .05)
+    .add(landed, .05 + (reduced ? 0 : Z))
+    .to(gh, { opacity: 0, y: -14, duration: .6, ease: 'power2.inOut' }, .05 + Z * P.endGhostAt)   // the navbar logo leaves early: the "i" is taking its place
+    .to([...nameChars, ...subChars], { yPercent: 0, duration: P.landLen, ease: 'land' }, .05 + Z * .72);   // the name block rises, as in the landing
+  if (reduced) tl.progress(1);
+}
+
 // ---------- camera (v2): idle drift + pointer + sideways drag + tilt, eased .07 ----------
 const cam = { x: 0, y: 0 }; let drag = null, gyro = null, mouse = null;
 addEventListener('pointermove', e => {
@@ -858,6 +1027,7 @@ gsap.ticker.add(() => {
   // fades. Over the plain bg the sum stays navy the whole way (an opacity crossfade mixed the two into olive mid-move).
   titleEl.style.opacity = (1 - xf).toFixed(3); titleX.style.opacity = 1;
   titleX.style.color = `rgb(${(225 * xf) | 0},${(238 * xf) | 0},${(195 * xf) | 0})`; titleX.classList.toggle('on', e > .5);
+  if (TK.on) titleX.style.opacity = 0;
 
   // the 3D split
   const k = io3(clamp(s / (H * P.splitEnd)));
@@ -882,8 +1052,10 @@ gsap.ticker.add(() => {
   // glare hot spot rides the tilt (light from the upper left at rest), drifting a touch so it is never frozen
   gloss.style.setProperty('--gx', f2(38 + cam.x * 34 + Math.sin(t * .3) * 6) + '%'); gloss.style.setProperty('--gy', f2(26 + cam.y * 26) + '%');
   const navF = smooth(P.navFrostAt, Math.max(P.navFrostAt + .01, P.navFrostEnd), sc_); MENU.setFrost(navF);
-  if (P.hud === 'on') hud.textContent = `scroll ${sc_.toFixed(2)} screens  (${s | 0}px)\nnav frost ${(navF * 100) | 0}%  (${P.navFrostAt}→${P.navFrostEnd})\nsplit  ${(clamp(s / (H * P.splitEnd)) * 100) | 0}%\ndock   ${(clamp(s / (H * P.dockEnd)) * 100) | 0}%\ncard   ${(cardO * 100) | 0}%   blue ${(skinO * 100) | 0}%   shine ${(shineO * 100) | 0}%\ngallery ${sc_ >= GAL.at ? '+' + (sc_ - GAL.at).toFixed(2) : (sc_ - GAL.at).toFixed(2)}  (ring ends at ${GAL.at.toFixed(2)}; text ${P.galTextAt} · turn ${P.galFlipAt} · centre ${P.galCenterAt} · side photos at ${(P.galEnterAt * 100) | 0}% of the dissolve)`;
-  hud.style.display = P.hud === 'on' ? '' : 'none';
+  // HUD: just the scroll position in screens, shown while scrolling (gone ~1 s after it stops)
+  if (Math.abs(s - HUDS.y) > .5) { HUDS.y = s; HUDS.t = now; }
+  if (P.hud === 'on') { const txt = `${sc_.toFixed(2)} screens`; if (txt !== HUDS.txt) { HUDS.txt = txt; hud.textContent = txt; } }
+  { const o = P.hud === 'on' && now - HUDS.t < 1 ? '1' : '0'; if (o !== HUDS.o) { HUDS.o = o; hud.style.opacity = o; } }
   // parallax inside the card: the back lags him (he rides the camera forward, the card's back drifts against it)
   skinIn.style.transform = `translate3d(${f2(-cam.x * P.parX * .7)}px,${f2(-cam.y * P.parY * .7)}px,0)`;
   holo.style.setProperty('--hx', f2(60 + cam.x * 18) + '%'); holo.style.setProperty('--hy', f2(50 + cam.y * 14) + '%');
@@ -1018,10 +1190,11 @@ gsap.ticker.add(() => {
     const want = gD >= P.galEnterAt ? 1 : 0;
     if (want !== GAL.want) { GAL.want = want; GAL.etw?.kill(); GAL.etw = gsap.to(GAL, { e: want, duration: reduced ? 0 : want ? P.galEnterT : P.galEnterT * .6, ease: want ? 'land' : 'power2.in' }); }
     const on = gD > 0;
-    GAL.formed = GAL.e >= 1 && gG >= 1 && u < H * .2; GAL.C = { x: Cx, y: Cy, CW, CH, SX, SY };
+    GAL.formed = GAL.e >= 1 && gG >= 1 && u < H * .2 && gS < P.endBleedAt; GAL.C = { x: Cx, y: Cy, CW, CH, SX, SY };
     // scrolled back: the grid stays where you left it; only once the photo is gone again does it return to clinic1, unseen
     if (!on && (GAL.x || GAL.y)) { GAL.tw?.kill(); GAL.x = GAL.y = 0; }
-    if (on !== GAL.on) { GAL.on = on; galLay.style.visibility = on ? '' : 'hidden'; }
+    const onV = on && !END.solid;   // once the navy is solid the photos are not drawn at all
+    if (onV !== GAL.on) { GAL.on = onV; galLay.style.visibility = onV ? '' : 'hidden'; }
     const set = (c, k, v, f) => { if (c[k] !== v) { c[k] = v; f(v); } };   // write a style only when it really changes
     if (on) {
       const ra = Math.round(GAL.x), rb = Math.round(GAL.y), Hx = Cx + (ra - GAL.x) * SX, Hy = Cy + (rb - GAL.y) * SY;
@@ -1047,8 +1220,8 @@ gsap.ticker.add(() => {
           set(c, 'os', '1', v => es.opacity = v);
           continue;
         }
-        set(c, 'mk', 'none', v => { es.maskImage = es.webkitMaskImage = v; });
         const x = Hx + da * SX * spread, y = Hy + db * SY * spread;
+        set(c, 'mk', 'none', v => { es.maskImage = es.webkitMaskImage = v; });
         let o = GAL.e > 0 && (GAL.e >= 1 || (Math.abs(da) <= 1 && Math.abs(db) <= 1)) ? 1 : 0;
         if (x + CW / 2 < -40 || x - CW / 2 > W + 40 || y + CH / 2 < -40 || y - CH / 2 > H + 40) o = 0;
         set(c, 'os', String(o), v => es.opacity = v);
@@ -1070,11 +1243,11 @@ gsap.ticker.add(() => {
     const pT = clamp((gS - P.galTextAt) / P.galTextIn), pC = io3(clamp((gS - P.galCenterAt) / P.galCenterLen));
     if (Math.abs(pT - (GAL.pT ?? -1)) > .0005) { GAL.pT = pT; galTL.progress(pT); }
     // it rises in navy over the paper; as it moves onto the photo it turns softly into the lens (frosted, brighter, richer photo)
-    const lk = pT > 0 ? smooth(.35, 1, pC) : 0;
+    const lk = pT > 0 ? smooth(.35, 1, pC) : 0, gOut = 1 - smooth(P.endBleedAt, P.endBleedAt + .3, gS);   // it goes as the navy bleeds in
     set(GAL, 'tv', pT > 0 && lk < 1 ? '' : 'hidden', v => galT.style.visibility = v);
     set(GAL, 'lv', lk > 0 ? 'visible' : 'hidden', v => galL.style.visibility = v);   // visible, not '': the stylesheet starts it hidden
-    set(GAL, 'to', (1 - lk).toFixed(3), v => galT.style.opacity = v);
-    set(GAL, 'lo', lk.toFixed(3), v => galL.style.opacity = v);
+    set(GAL, 'to', ((1 - lk) * gOut).toFixed(3), v => galT.style.opacity = v);
+    set(GAL, 'lo', (lk * gOut).toFixed(3), v => galL.style.opacity = v);
     if (pT > 0) { const gy = mix(H * P.galTextY, Cy, pC) - GAL.th / 2;
       set(GAL, 'ttf', `translate3d(${f2(cam.x * P.parX * .25)}px,${f2(gy + cam.y * P.parY * .25)}px,0)`, v => { galT.style.transform = v; galL.style.transform = v; }); }
   }
@@ -1091,6 +1264,52 @@ gsap.ticker.add(() => {
   pgloss.style.setProperty('--gx', f2(40 + cam.x * 45 + Math.sin(t * .4) * 10) + '%'); pgloss.style.setProperty('--gy', f2(20 + cam.y * 40) + '%');
   cue.style.opacity = (cueIn * (1 - smooth(0, H * .12, s))).toFixed(3);
 
+  // ---------- the ending (scrubbed up to endTrigAt; then the timed pull back) ----------
+  {
+    const set = (o, k, v, f) => { if (o[k] !== v) { o[k] = v; f(v); } };
+    const gS2 = s / H - GAL.at, bl = clamp((gS2 - P.endBleedAt) / P.endBleedLen), ble = bl < .5 ? 2 * bl * bl : 1 - Math.pow(-2 * bl + 2, 2) / 2;
+    if (!TK.on) {
+      END.solid = bl >= 1;
+      set(END, 'vis', bl > 0 ? 'visible' : 'hidden', v => { endFold.style.visibility = v; if (v === 'visible') endRects(); });
+      if (bl > 0) {
+        // the navy bleeds in through the page-transition dots (growing), on the field's grid
+        const f = Math.round(ble * DSTEPS), TL = ditherTiles(P.grid), Tt = P.grid * 4;
+        set(END, 'mk', f >= DSTEPS ? 'none' : TL[DSTEPS - f], v => { const st = endFold.style; st.maskImage = st.webkitMaskImage = v; st.maskSize = st.webkitMaskSize = Tt + 'px ' + Tt + 'px'; st.maskRepeat = st.webkitMaskRepeat = 'repeat';
+          st.maskPosition = st.webkitMaskPosition = `${f2(((W % P.grid) / 2 - P.grid / 2 + Tt * 8) % Tt)}px ${f2((Tt * 8 - P.grid / 2) % Tt)}px`; });
+        // the closing line dither-fades in (the card line's 4×4 Bayer steps)
+        const lk = Math.round(clamp((gS2 - P.endLineAt) / P.endLineLen) * 16);
+        set(END, 'lk', lk, v => { for (const el of [endEye, endLine]) el.style.webkitMaskImage = el.style.maskImage = v >= 16 ? 'none' : BAYER[v]; });
+        // the logo lane dither-fades in the same way (it moves all the time: idle drift, scroll, drag)
+        const bk = Math.round(clamp((gS2 - P.endBandAt) / .4) * 16);
+        set(END, 'bk', bk, v => { endBand.style.visibility = v > 0 ? '' : 'hidden'; endBand.style.webkitMaskImage = endBand.style.maskImage = v >= 16 ? 'none' : BAYER[v]; });
+        // the links rise from their masks (scrubbed), then roll on their own
+        ELINK.forEach((L, i) => {
+          const pr = io3(clamp((gS2 - P.endLinksAt - i * .06) / .3));
+          if (Math.abs(pr - L.pr) > .001) { L.pr = pr; L.lr.style.transform = `translate3d(0,${((1 - pr) * 110).toFixed(2)}%,0)`; }
+          const on = pr >= 1; if (on !== L.on) { L.on = on; if (on) L.roll.restart(true); else { L.roll.pause(0); } }
+        });
+      }
+      if (!TK.on && entered && gS2 >= P.endTrigAt) takeover();
+    }
+    // pale breathing dots on the navy (the field inside out), with a blob of breathing dither behind each link
+    const da = TK.on ? 1 : smooth(P.endDotsAt, P.endDotsAt + .35, gS2);
+    if (da > 0 && (TK.on ? TK.f > 0 : bl > 0)) drawEnd(t, da);
+    if (TK.on) set(END, 'fo', TK.f.toFixed(3), v => endFold.style.opacity = v); else set(END, 'fo', '1', v => endFold.style.opacity = v);
+    if (endFold.style.visibility !== 'hidden' && END.bk > 0) {
+      if (!MQ.drag && !TK.on && lenis.velocity) { MQ.A = lenis.direction === 1 ? 1 : -1; MQ.x = 1 + .0075 * Math.abs(lenis.velocity * 60); }
+      mqTick(dt);
+    }
+    // the pull back: the cube shrinks from the whole screen onto the dot of the "i", turning half a turn; the hero
+    // zooms out around it (nearer layers zoom more: parallax); the real dot takes over when it lands
+    if (TK.on && TK.jumped && END.dot && END.iRel) {
+      const e = TK.c, F = T.F, Dx = T.x0 - cam.x * 5 + END.iRel.x + END.dot.x * F + END.dw / 2, Dy = T.y0 - cam.y * 3 + END.iRel.y + END.dot.y * F + END.dh / 2;
+      const kx = Math.exp(Math.log(W / END.dw * 1.02) * (1 - e)), ky = Math.exp(Math.log(H / END.dh * 1.02) * (1 - e));
+      const Qx = mix(W / 2, Dx, e), Qy = mix(H / 2, Dy, e), th = 180 * io3(e);
+      endCube.style.transform = `perspective(1100px) translate3d(${f2(Qx - END.dw / 2)}px,${f2(Qy - END.dh / 2)}px,0) rotateY(${th.toFixed(2)}deg) scale3d(${kx.toFixed(4)},${ky.toFixed(4)},${kx.toFixed(4)})`;
+      endCube.style.zIndex = e > .9 ? 2 : 40;   // near the end it sits in the back title's layer (behind him), as the real dot does
+      TK.cam = { k: kx, Qx, Qy, Dx, Dy };
+    } else TK.cam = null;
+  }
   // the field's lava zone follows him: round the standing figure, then round the card
   const fold = smooth(aboutTop - H * .7, aboutTop - H * .05, s);
   const Z = { cx: mix(W / 2, FR.cx, k), cy: mix(H * .6, FR.t + FR.h / 2, k) - u, rx: mix(W * .42, FR.w * .78, k), ry: mix(H * .36, FR.h * .66, k), k: lavaIn * (1 - .35 * fold),
@@ -1122,14 +1341,44 @@ gsap.ticker.add(() => {
   aboutLay.style.transformOrigin = `${f2(COL.cx)}px ${f2(COL.cy)}px`;
   aboutLay.style.transform = `perspective(1100px) translate3d(${f2(cam.x * P.parX * .45)}px,${f2(cam.y * P.parY * .45 - u - drift)}px,${f2(-P.depth * .5 * k)}px) rotateY(${(-k * P.cardRot + cam.x * P.parRot).toFixed(3)}deg) rotateX(${(k * 2.5 - cam.y * P.parRot * .6).toFixed(3)}deg)`;
 
-  drawField(now + CLK, s, Z, fold);
+  // camera for the pull back: each layer maps the dot D to the cube's centre Q, zoomed by k^depth (prefixed to its own move)
+  if (TK.cam) {
+    const C = TK.cam, L = [[titleEl, 1, 0, 0], [port, 1.1], [nameLay, 1.22], [field, .85, W / 2, H / 2]];
+    for (const [el, fk, ox0, oy0] of L) {
+      let ox = ox0, oy = oy0; if (ox === undefined) { const o = el.style.transformOrigin.split(' '); ox = parseFloat(o[0]) || 0; oy = parseFloat(o[1]) || 0; }
+      const k = Math.exp(Math.log(C.k) * fk), pre = `translate(${f2(C.Qx - ox)}px,${f2(C.Qy - oy)}px) scale(${k.toFixed(4)}) translate(${f2(ox - C.Dx)}px,${f2(oy - C.Dy)}px)`;
+      el.style.transform = el === field ? pre : pre + ' ' + el.style.transform;
+    }
+  } else if (field.style.transform) field.style.transform = '';
+  // snap: stopped between two full screens for snapIdle s, the page glides (land ease) to the nearer one; any scroll takes over
+  if (P.snap === 'on' && entered && !TK.on && !FOC.on && !MENU.isOpen() && !lenis.isStopped && !SNAP.down && !GAL.tw?.isActive()) {
+    if (Math.abs(lenis.velocity) > .02 || Math.abs(s - SNAP.y) > .5) SNAP.last = now;
+    else if (now - SNAP.last > P.snapIdle) {
+      SNAP.last = now; const sc = s / H; let best = null;
+      for (const [r0, r1] of restSpans()) { if (sc >= r0 - 1e-3 && sc <= r1 + 1e-3) { best = null; break; }
+        const tg = sc < r0 ? r0 : r1; if (best === null || Math.abs(tg - sc) < Math.abs(best - sc)) best = tg; }
+      if (best !== null && Math.abs(best - sc) * H > 2) lenis.scrollTo(best * H, { duration: P.snapT + Math.min(1, .5 * Math.abs(best - sc)), easing: SNAPF });
+    }
+  } else SNAP.last = now;
+  SNAP.y = s;
+  if (!END.solid || TK.on) drawField(now + CLK, s, Z, fold);   // under solid navy the field is not drawn at all
   if (REV.appear > 0) drawCard(t);
 });
 
+// ---------- snap: the full screens (spans where nothing is mid-transition), in screens of scroll ----------
+// the glide: a soft start (no jolt) and a long, slow ease-out into the full screen
+const HUDS = { y: -1, t: -9, txt: '', o: '' };
+const SNAP = { last: 0, y: -1, down: false }, SNAPF = CustomEase.create('snapGlide', 'M0,0 C0.42,0 0.16,1 1,1');
+addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') SNAP.down = true; }, { passive: true });
+const snapUp = () => { SNAP.down = false; }; addEventListener('pointerup', snapUp); addEventListener('pointercancel', snapUp);
+function restSpans() {
+  const aIn = P.aboutAt + (LINES.length - 1) * P.aboutGap + P.aboutIn, aOut = Math.max(P.aboutExit, aIn + P.aboutHold), G = GAL.at;
+  return [[0, 0], [aIn, aOut], [G - P.fanHold, G], [G + P.galCenterAt + P.galCenterLen, G + P.endBleedAt], [G + Math.max(P.endLinksAt + .42, P.endBandAt + .4), G + P.endTrigAt]];
+}
 // ---------- title takes you home (the menu is glassmenu.js) ----------
 titleX.onclick = () => lenis.scrollTo(0, { duration: 1.6, easing: x => 1 - Math.pow(1 - x, 4) });
 // ---------- boot ----------
 glInit(); layout(); load();
 addEventListener('resize', () => layout());
 // only what is still being worked on; every other group is decided (the values above are the approved ones)
-panel(S, DEF, { title: 'hero v4', actions: { replay: () => location.reload() }, onChange: k => { layout(); MENU.onParam(k); }, groups: ['performance', 'gallery', 'transition', 'menu', 'focus', 'landing', 'deck', 'card art'] });
+panel(S, DEF, { title: 'hero v4', actions: { replay: () => location.reload() }, onChange: k => { layout(); MENU.onParam(k); }, groups: ['ending', 'snap', 'performance', 'gallery', 'transition', 'menu', 'focus', 'landing', 'deck', 'card art'] });
